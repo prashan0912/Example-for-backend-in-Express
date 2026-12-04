@@ -1,36 +1,51 @@
-const {registerUser} = require('../services/userService')
+const {
+    registerUser,
+    authenticateUser,
+    getPublicUser,
+    getAllPublicUsers,
+} = require('../services/userService');
+
+const { sendSuccess, sendError } = require('../utils/httpResponse');
 
 async function createUser(req, res) {
     try {
-        const response = await registerUser(req.body)
-
-         const { password, ...userData } = response._doc || response; //is se keval password me nhi jaega 
-
-        return res.status(201).json({
-            message: 'successfully registered the user',
-            success: true,
-            data: userData,
-            error: {}
-        })
+        const userData = await registerUser(req.body);
+        return sendSuccess(res, 201, userData, 'successfully registered the user');
+    } catch (error) {
+        return sendError(res, error);
     }
-        catch (error) {
-            const isDuplicateEmail = error && error.code === 11000;
-            const statusCode = isDuplicateEmail ? 409 : (error.statusCode || 500);
-            const message = isDuplicateEmail
-                ? 'Email already registered'
-                : (error.reason || 'Internal server error');
-
-            return res.status(statusCode).json({
-                success: false,
-                message,
-                data: {},
-                error: {}
-            })
-
-        }
 }
 
+async function loginUser(req, res) {
+    try {
+        const data = await authenticateUser(req.body);
+        return sendSuccess(res, 200, data);
+    } catch (error) {
+        return sendError(res, error);
+    }
+}
+
+async function getCurrentUser(req, res) {
+    try {
+        const user = await getPublicUser(req.auth.userId);
+        return sendSuccess(res, 200, user);
+    } catch (error) {
+        return sendError(res, error);
+    }
+}
+
+async function getUsers(req, res) {
+    try {
+        const result = await getAllPublicUsers(req.query);
+        return sendSuccess(res, 200, result);
+    } catch (error) {
+        return sendError(res, error);
+    }
+}
 
 module.exports = {
-    createUser
-}
+    createUser,
+    loginUser,
+    getCurrentUser,
+    getUsers
+};

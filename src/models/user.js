@@ -31,22 +31,16 @@ const userSchema = new mongoose.Schema(
         "please fill the password according to correct format",
       ],
     },
+    role: {
+      type: String,
+      enum: ["user", "admin"],
+      default: "user",
+    },
   },
   {
     timestamps: true,
   },
 );
-
-// userSchema.pre('save',async function (){
-//     console.log("executing pre save hook");
-//     // console.log(this)
-//     const hashedPassword = await bcrypt.hash(this.password,10);
-//     this.password=hashedPassword;
-//     // console.log(this);
-// })
-
-// 
-
 
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;

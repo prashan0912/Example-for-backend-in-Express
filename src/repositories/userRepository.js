@@ -20,8 +20,26 @@ async function createUser(userDetails) {
   }
 }
 
+async function findPublicUserById(id) {
+  return User.findById(id).select("userName email -_id");
+}
+
+async function findAllPublicUsers({ filter = {}, skip = 0, limit = 10 } = {}) {
+  return User.find(filter)
+    .select("userName email role -_id")
+    .sort({ createdAt: -1, _id: -1 })
+    .skip(skip)
+    .limit(limit);
+}
+
+async function countAllUsers(filter = {}) {
+  return User.countDocuments(filter);
+}
 // return data details of created user
 module.exports = {
   findUser,
   createUser,
+  findPublicUserById,
+  findAllPublicUsers,
+  countAllUsers,
 };
