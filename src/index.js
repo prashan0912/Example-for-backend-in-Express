@@ -1,5 +1,7 @@
 const express = require("express");
-const userRoute = require('./routes/userRouter')
+const userRoute = require('./routes/userRouter');
+const menuRouter = require('./routes/menuRouter');
+const orderRouter = require('./routes/orderRouter');
 const serverConfig = require('./config/serverConfig');
 const connectDB = require("./config/dbConfig");
 
@@ -14,7 +16,9 @@ app.get('/Ping',(req,res)=>{
   res.send('hello world!')
 })
 // Routes 
-app.use('/api/v1/users', userRoute)
+app.use('/api/v1/users', userRoute);
+app.use('/api/v1/menu', menuRouter);
+app.use('/api/v1/orders', orderRouter);
 
 
 async function startServer() {

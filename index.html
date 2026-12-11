@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Backend Data Flow Master Guide (Node.js + Express + MongoDB + JWT)</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-elev: #121931;
+      --bg-card: #161f3b;
+      --bg-code: #0d1326;
+      --border: #28355e;
+      --text: #e6ecff;
+      --text-muted: #9fb0db;
+      --accent: #60a5fa;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --purple: #c084fc;
+      --cyan: #22d3ee;
+      --shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    body.light {
+      --bg: #f4f7fb;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-code: #f1f5f9;
+      --border: #d8e1f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #2563eb;
+      --accent-2: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+      --cyan: #0891b2;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 20px;
+    }
+    .topbar-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-right: 6px; }
+    .mod-link {
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      background: var(--bg-card);
+    }
+    .mod-link:hover { border-color: var(--accent); color: var(--text); }
+    .mod-link.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+    }
+    .brand {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      margin-bottom: 6px;
+      color: var(--accent);
+    }
+    .brand-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+    .theme-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+    }
+    .theme-btn:hover { border-color: var(--accent); }
+
+    .nav-list { list-style: none; padding: 0; margin: 0; }
+    .nav-list li { margin-bottom: 4px; }
+    .nav-list a {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 8px;
+      text-decoration: none;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    .nav-list a:hover {
+      background: rgba(96, 165, 250, 0.12);
+      color: var(--text);
+    }
+
+    /* Main Content */
+    .main {
+      padding: 32px 42px 80px;
+      max-width: 1080px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.18), rgba(16, 185, 129, 0.12));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 28px;
+      box-shadow: var(--shadow);
+    }
+    .hero h1 { margin: 0 0 10px; font-size: 1.9rem; line-height: 1.25; }
+    .hero p { margin: 0; color: var(--text-muted); }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+    .badge.code { color: var(--accent); border-color: rgba(96, 165, 250, 0.45); }
+    .badge.analogy { color: var(--accent-2); border-color: rgba(52, 211, 153, 0.45); }
+    .badge.extra { color: var(--warn); border-color: rgba(251, 191, 36, 0.45); }
+    .badge.danger { color: var(--danger); border-color: rgba(248, 113, 113, 0.45); }
+
+    section {
+      margin-top: 34px;
+      scroll-margin-top: 20px;
+    }
+    h2 {
+      font-size: 1.45rem;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+      color: var(--accent);
+    }
+    h3 {
+      font-size: 1.12rem;
+      margin: 20px 0 10px;
+      color: var(--cyan);
+    }
+    h4 {
+      font-size: 0.98rem;
+      margin: 14px 0 8px;
+      color: var(--purple);
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: rgba(96, 165, 250, 0.08);
+      padding: 12px 16px;
+      border-radius: 0 10px 10px 0;
+      margin: 14px 0;
+    }
+    .callout.analogy {
+      border-left-color: var(--accent-2);
+      background: rgba(52, 211, 153, 0.08);
+    }
+    .callout.extra {
+      border-left-color: var(--warn);
+      background: rgba(251, 191, 36, 0.09);
+    }
+    .callout.danger {
+      border-left-color: var(--danger);
+      background: rgba(248, 113, 113, 0.09);
+    }
+    .callout-title {
+      font-weight: 800;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.87em;
+      color: var(--cyan);
+    }
+
+    pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      margin: 12px 0;
+    }
+
+    /* Step cards */
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      position: relative;
+    }
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .step-num {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .step-title {
+      font-weight: 700;
+      font-size: 1.02rem;
+    }
+    .step-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+    }
+    .step-item {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.87rem;
+    }
+    .step-item b {
+      display: block;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    /* Flow Diagram vertical */
+    .flow-box {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      margin: 14px 0;
+    }
+    .flow-node {
+      display: inline-block;
+      min-width: 240px;
+      max-width: 100%;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--accent);
+      background: var(--bg-card);
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .flow-node small {
+      display: block;
+      font-weight: 400;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      margin-top: 2px;
+    }
+    .flow-arrow {
+      font-size: 1.15rem;
+      color: var(--accent-2);
+      margin: 6px 0;
+      font-weight: 700;
+    }
+    .flow-arrow span {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 0.9rem;
+      background: var(--bg-card);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--bg-code);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.83rem;
+      text-transform: uppercase;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Interactive Tabs & Simulator */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.86rem;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .sim-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .sim-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    details {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 10px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--text);
+    }
+    details p { margin: 10px 0 0; color: var(--text-muted); }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .main { padding: 20px 16px 60px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">Backend Mentor Guide</div>
+      <div class="brand-sub">Aapke Real E-Commerce Backend Code Par Based</div>
+      <button class="theme-btn" id="themeToggle">Switch to Light Mode</button>
+      <ul class="nav-list">
+        <li><a href="#sec1">1. Project Map &amp; Endpoints</a></li>
+        <li><a href="#sec2">2. Complete Data Flow (Step-by-Step)</a></li>
+        <li><a href="#sec3">3. Har File Ka Role (Alag-Alag)</a></li>
+        <li><a href="#sec4">4. Real Example: Rahul Story</a></li>
+        <li><a href="#sim">Interactive Flow Simulator</a></li>
+        <li><a href="#sec5">5. Important Functions Deep Dive</a></li>
+        <li><a href="#sec6">6. Clean Flow Diagrams</a></li>
+        <li><a href="#sec7">7. Success &amp; Failure Cases</a></li>
+        <li><a href="#sec8">8. Registration vs Login Connection</a></li>
+        <li><a href="#sec9">9. Code vs Extra Knowledge</a></li>
+        <li><a href="#sec10">10. Final Revision &amp; Interview Qs</a></li>
+      </ul>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <span class="topbar-label">Modules:</span>
+        <a class="mod-link active" href="index.html">Users &amp; Auth</a>
+        <a class="mod-link" href="menu.html">Menu Module</a>
+        <a class="mod-link" href="order.html">Order Module</a>
+      </div>
+
+      <div class="hero">
+        <h1>Backend Data Flow Master Guide (Hinglish)</h1>
+        <p>
+          Yeh guide 100% aapke <code>Backend/src/</code> folder ke actual code ko padh kar banayi gayi hai —
+          taaki aapko bilkul crystal clear samajh aaye ki <b>User Registration</b>, <b>User Login</b>,
+          <b>JWT Token</b>, <b>Authentication</b>, <b>Authorization</b>, <b>Middleware</b>,
+          <b>Controller</b>, <b>Service</b>, <b>Repository</b>, aur <b>MongoDB</b> aapas mein kaise baat karte hain.
+        </p>
+        <div class="badge-row">
+          <span class="badge code">[In Your Code] = Aapke actual project files ka logic</span>
+          <span class="badge analogy">[Real-Life Analogy] = Aasaan daily-life example</span>
+          <span class="badge extra">[Extra Backend Tip] = Standard industry knowledge</span>
+        </div>
+      </div>
+
+      <!-- SECTION 1 -->
+      <section id="sec1">
+        <h2>1. Project Map: Folders, Files, Endpoints &amp; Functions</h2>
+        <p>
+          Sabse pehle poore backend ka naksa (map) dekhte hain. Jab aap server start karte hain (<code>npm run dev</code> ya <code>npm start</code>),
+          Node.js sabse pehle <code>src/index.js</code> chalata hai.
+        </p>
+
+        <div class="card">
+          <h3>Aapke Project ka Architecture (Layered Pattern)</h3>
+          <pre>Backend/
+├── package.json                      (Dependencies: express, mongoose, bcrypt, jsonwebtoken, dotenv)
+└── src/
+    ├── index.js                      (Entry point: Express app setup, DB connect, routes mount, server listen)
+    ├── config/
+    │   ├── serverConfig.js           (.env se PORT, DB_URL, JWT_SECRET, JWT_EXP load karta hai)
+    │   └── dbConfig.js               (connectDB() -> MongoDB se connection banata hai)
+    ├── routes/
+    │   ├── userRouter.js             (/api/v1/users ke endpoints define karta hai)
+    │   ├── menuRouter.js             (/api/v1/menu endpoints)
+    │   └── orderRouter.js            (/api/v1/orders endpoints)
+    ├── middlewares/
+    │   ├── validateRegister.js       (Registration ke req.body ko validate &amp; clean karta hai)
+    │   └── authenticate.js           (authenticate = JWT check, requireAdmin = Admin role check)
+    ├── validators/
+    │   └── registerValidator.js      (Pure validation rules: userName, email, password regex)
+    ├── controllers/
+    │   └── userController.js         (createUser, loginUser, getCurrentUser, getUsers)
+    ├── services/
+    │   └── userService.js            (Business logic: registerUser, authenticateUser, getPublicUser, getAllPublicUsers)
+    ├── repositories/
+    │   └── userRepository.js         (Database queries: findUser, createUser, findPublicUserById, findAllPublicUsers, countAllUsers)
+    ├── models/
+    │   └── user.js                   (Mongoose User Schema + password hashing pre-save hook)
+    └── utils/
+        ├── httpResponse.js           (sendSuccess, sendError - consistent JSON format)
+        └── pagination.js             (parsePaginationParams, buildPaginationMeta)</pre>
+        </div>
+
+        <div class="card">
+          <h3>User &amp; Auth API Endpoints (Exact from <code>src/index.js</code> + <code>src/routes/userRouter.js</code>)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>HTTP Method &amp; Full URL</th>
+                <th>Middleware(s)</th>
+                <th>Controller</th>
+                <th>Service</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>GET /Ping</code></td>
+                <td>None</td>
+                <td>Inline handler in <code>index.js</code></td>
+                <td>None</td>
+                <td>Server zinda hai ya nahi test karne ke liye (<code>"hello world!"</code>)</td>
+              </tr>
+              <tr>
+                <td><code>POST /api/v1/users/</code></td>
+                <td><code>validateRegister</code></td>
+                <td><code>createUser</code></td>
+                <td><code>registerUser</code></td>
+                <td>Naya user account banana (Registration)</td>
+              </tr>
+              <tr>
+                <td><code>POST /api/v1/users/login</code></td>
+                <td>None</td>
+                <td><code>loginUser</code></td>
+                <td><code>authenticateUser</code></td>
+                <td>Email + password verify karke JWT token dena (Login)</td>
+              </tr>
+              <tr>
+                <td><code>GET /api/v1/users/me</code></td>
+                <td><code>authenticate</code></td>
+                <td><code>getCurrentUser</code></td>
+                <td><code>getPublicUser</code></td>
+                <td>Logged-in user ki khud ki profile lana (Authentication required)</td>
+              </tr>
+              <tr>
+                <td><code>GET /api/v1/users/</code></td>
+                <td><code>authenticate</code>, <code>requireAdmin</code></td>
+                <td><code>getUsers</code></td>
+                <td><code>getAllPublicUsers</code></td>
+                <td>Saare normal users ki paginated list lana (Admin Authorization required)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 2 -->
+      <section id="sec2">
+        <h2>2. Complete Data Flow (Exact Execution Order)</h2>
+        <p>
+          Ab har flow ko bilkul slow-motion mein step-by-step dekhte hain — har step par yeh 7 sawaal clear honge:
+          <b>Kya hota hai? Kaunsi file? Kaunsa function? Kyun zaroori? Input kya? Output kya? Next kaun?</b>
+        </p>
+
+        <!-- FLOW A: SERVER STARTUP -->
+        <h3>Flow A: Server Startup (App Chalu Kaise Hota Hai?)</h3>
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step A1</span>
+            <span class="step-title">Environment Variables &amp; Express App Setup</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>dotenv.config()</code> <code>.env</code> file padhta hai, Express app banta hai, <code>express.json()</code> middleware aur routes attach hote hain.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>src/config/serverConfig.js</code> + <code>src/index.js</code> (<code>express()</code>, <code>app.use()</code>)</div>
+            <div class="step-item"><b>4. Why required?</b>Bina <code>app.use(express.json())</code> ke Express incoming JSON body ko samajh nahi paata (<code>req.body</code> undefined rehta).</div>
+            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b><code>.env</code> values -> Configured Express <code>app</code> -> Next: <code>startServer()</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step A2</span>
+            <span class="step-title">Database Connect &amp; Port Listen</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b>Pehle MongoDB connect hota hai, uske baad server <code>PORT</code> par requests sunna shuru karta hai.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>src/index.js</code> -> <code>startServer()</code> -> <code>src/config/dbConfig.js</code> -> <code>connectDB()</code> -> <code>mongoose.connect()</code></div>
+            <div class="step-item"><b>4. Why required?</b>Agar DB connect hi nahi hua toh login/register kaam hi nahi karenge; isliye pehle DB connect, phir <code>app.listen()</code>.</div>
+            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b><code>serverConfig.DB_URL</code> &amp; <code>PORT</code> -> Live running server -> Ready for client HTTP requests!</div>
+          </div>
+        </div>
+
+        <!-- FLOW B: REGISTRATION -->
+        <h3>Flow B: User Registration (<code>POST /api/v1/users/</code>)</h3>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 1</span>
+            <span class="step-title">Request Entry &amp; JSON Parsing</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b>Client (Postman / React Frontend) <code>POST /api/v1/users/</code> par JSON data bhejta hai. Express ka <code>express.json()</code> raw JSON text ko JS object banakar <code>req.body</code> mein daal deta hai.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>src/index.js</code> -> <code>app.use(express.json())</code> &amp; <code>app.use('/api/v1/users', userRoute)</code></div>
+            <div class="step-item"><b>4. Why required?</b>Prefix <code>/api/v1/users</code> match karke request ko sahi router (<code>userRouter.js</code>) ke paas bhejne ke liye.</div>
+            <div class="step-item"><b>5. Input</b>Raw HTTP JSON body: <code>{ userName, email, password }</code></div>
+            <div class="step-item"><b>6. Output</b>Parsed <code>req.body</code> object</div>
+            <div class="step-item"><b>7. Next</b><code>src/routes/userRouter.js</code> (<code>userRoute.post('/', ...)</code>)</div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 2</span>
+            <span class="step-title">Route Matching in userRouter</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>userRouter.js</code> dekhta hai ki method <code>POST</code> aur path <code>/</code> hai, toh pehle middleware <code>validateRegister</code> chalata hai (aur uske baad <code>createUser</code>).</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>src/routes/userRouter.js</code> -> <code>userRoute.post('/', validateRegister, createUser)</code></div>
+            <div class="step-item"><b>4. Why required?</b>Route ek traffic police hai jo batata hai ki kis URL par kaunsa guard (middleware) aur kaunsa handler (controller) chalega.</div>
+            <div class="step-item"><b>5. Input</b><code>req</code>, <code>res</code>, <code>next</code></div>
+            <div class="step-item"><b>6. Output</b>Control passes to first middleware</div>
+            <div class="step-item"><b>7. Next</b><code>src/middlewares/validateRegister.js</code> -> <code>validateRegister(req, res, next)</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 3</span>
+            <span class="step-title">Input Sanitization &amp; Validation (Security Guard)</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>validateRegister</code> <code>req.body</code> ko <code>validateRegisterInput()</code> mein bhejta hai. Wahan extra spaces trim hote hain, email lowercase hota hai, aur <code>userName</code> (5-20 chars), <code>email</code> format, aur strong <code>password</code> check hote hain. Agar galat hai toh yahin se <code>400</code> error return!</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>src/middlewares/validateRegister.js</code> -> <code>validateRegister()</code> calls <code>src/validators/registerValidator.js</code> -> <code>validateRegisterInput()</code></div>
+            <div class="step-item"><b>4. Why required?</b>Kachra / galat data database aur business logic tak pahunchne se pehle hi rokne ke liye! Note: <code>sanitizeRegisterInput</code> sirf <code>userName, email, password</code> nikaalta hai — agar koi hacker body mein <code>role: "admin"</code> bheje bhi toh woh filter out ho jaata hai!</div>
+            <div class="step-item"><b>5. Input</b>Raw <code>req.body</code></div>
+            <div class="step-item"><b>6. Output</b>Valid case: cleaned <code>req.body = { userName, email, password }</code>; Invalid case: HTTP <code>400</code> JSON</div>
+            <div class="step-item"><b>7. Next</b><code>next()</code> -> <code>src/controllers/userController.js</code> -> <code>createUser(req, res)</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 4</span>
+            <span class="step-title">Controller Receives Clean Request</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>createUser</code> try-catch block ke andar <code>req.body</code> nikaal kar service layer ke <code>registerUser(req.body)</code> ko <code>await</code> ke saath call karta hai.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>src/controllers/userController.js</code> -> <code>createUser(req, res)</code></div>
+            <div class="step-item"><b>4. Why required?</b>Controller ka kaam sirf HTTP request lena, service ko kaam dena, aur HTTP response (status code + JSON) bhejna hai — business logic controller mein nahi likhte.</div>
+            <div class="step-item"><b>5. Input</b>Clean <code>req.body</code></div>
+            <div class="step-item"><b>6. Output</b>Awaits public user object from service</div>
+            <div class="step-item"><b>7. Next</b><code>src/services/userService.js</code> -> <code>registerUser(userDetails)</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 5</span>
+            <span class="step-title">Duplicate Email Check (Service -> Repository -> DB)</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>registerUser</code> check karta hai ki is email se koi user pehle se exist toh nahi karta. Agar mila, toh <code>statusCode: 400</code> throw kar deta hai.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>src/services/userService.js</code> -> <code>registerUser()</code> calls <code>src/repositories/userRepository.js</code> -> <code>findUser({ email })</code> -> <code>User.findOne()</code></div>
+            <div class="step-item"><b>4. Why required?</b>Ek hi email se 2 accounts na ban jaayein!</div>
+            <div class="step-item"><b>5. Input</b><code>{ email: userDetails.email }</code></div>
+            <div class="step-item"><b>6. Output</b>Existing User document ya <code>null</code></div>
+            <div class="step-item"><b>7. Next</b>Agar <code>null</code> mila -> <code>userRepository.createUser(...)</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 6</span>
+            <span class="step-title">User Create &amp; Automatic Password Hashing (Pre-Save Hook)</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>userRepository.createUser</code> <code>User.create(userDetails)</code> chalata hai. MongoDB mein save hone se THEEK PEHLE Mongoose ka <code>userSchema.pre("save")</code> hook automatic chal jaata hai aur <code>bcrypt.hash(this.password, 10)</code> se password ko encrypted hash mein badal deta hai!</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>src/repositories/userRepository.js</code> -> <code>createUser()</code> -> <code>src/models/user.js</code> -> <code>User.create()</code> + <code>pre("save")</code> -> <code>bcrypt.hash()</code></div>
+            <div class="step-item"><b>4. Why required?</b>Database mein kabhi bhi plain password save nahi karte! Agar DB hack ho jaaye tab bhi kisi ka asli password nahi dikhega.</div>
+            <div class="step-item"><b>5. Input</b><code>{ userName, email, password (plain), role }</code></div>
+            <div class="step-item"><b>6. Output</b>MongoDB saved document (with <code>_id</code>, hashed <code>password</code>, <code>role: "user"</code>, <code>createdAt</code>, <code>updatedAt</code>)</div>
+            <div class="step-item"><b>7. Next</b>Wapas <code>src/services/userService.js</code> -> <code>stripPassword(newUser)</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 7</span>
+            <span class="step-title">Strip Password &amp; Send 201 Response</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>stripPassword(newUser)</code> user object mein se <code>password</code> field hata deta hai. Phir controller <code>sendSuccess(res, 201, userData, 'successfully registered the user')</code> bhejta hai.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>userService.js</code> -> <code>stripPassword()</code> -> <code>userController.js</code> -> <code>httpResponse.js</code> -> <code>sendSuccess()</code></div>
+            <div class="step-item"><b>4. Why required?</b>Response mein hashed password bhi wapas client ko nahi bhejna chahiye (security best practice).</div>
+            <div class="step-item"><b>5. Input</b>Full Mongoose user document</div>
+            <div class="step-item"><b>6. Output</b>HTTP <code>201 Created</code> JSON: <code>{ success: true, message: "successfully registered the user", data: { _id, userName, email, role, createdAt, updatedAt } }</code></div>
+            <div class="step-item"><b>7. Next</b>Client ko response mil gaya! Registration complete.</div>
+          </div>
+        </div>
+
+        <!-- FLOW C: LOGIN -->
+        <h3>Flow C: User Login &amp; JWT Generation (<code>POST /api/v1/users/login</code>)</h3>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 1</span>
+            <span class="step-title">Route -> Controller -> Service</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b>Client <code>POST /api/v1/users/login</code> par <code>{ email, password }</code> bhejta hai. <code>userRouter.js</code> seedha <code>loginUser</code> controller ko bulata hai, jo <code>authenticateUser(req.body)</code> call karta hai.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>userRouter.js</code> -> <code>userController.js</code> (<code>loginUser</code>) -> <code>userService.js</code> (<code>authenticateUser</code>)</div>
+            <div class="step-item"><b>4. Why required?</b>Login request ko receive karke credential verification shuru karne ke liye.</div>
+            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b><code>req.body</code> -> Calls service -> Next: Input &amp; secret checks inside <code>authenticateUser</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 2</span>
+            <span class="step-title">Basic Validation &amp; JWT_SECRET Check</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>authenticateUser</code> email ko trim + lowercase karta hai. Check karta hai ki email non-empty hai aur password string hai (nahi toh <code>400</code> throw). Phir check karta hai ki <code>serverConfig.JWT_SECRET</code> set hai ya nahi.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>src/services/userService.js</code> -> <code>authenticateUser()</code></div>
+            <div class="step-item"><b>4. Why required?</b>Bina email/password ke DB query karne ka koi matlab nahi, aur bina <code>JWT_SECRET</code> ke token sign nahi ho sakta.</div>
+            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b><code>credentials</code> -> Normalized <code>email</code>, <code>password</code> -> Next: <code>findUser({ email })</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 3</span>
+            <span class="step-title">Find User in DB &amp; Verify Password with bcrypt.compare</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>findUser({ email })</code> MongoDB se user laata hai. Agar user mila, toh <code>bcrypt.compare(password, user.password)</code> plain password ko DB ke hashed password se match karta hai. Agar user nahi mila ya password galat hai -> <code>401 "Invalid email or password"</code>.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>userRepository.js</code> -> <code>findUser()</code> -> <code>User.findOne()</code>, then <code>userService.js</code> -> <code>bcrypt.compare()</code></div>
+            <div class="step-item"><b>4. Why required?</b>Hash ko wapas plain text mein decrypt nahi kiya ja sakta, isliye <code>bcrypt.compare()</code> verify karta hai ki password sahi hai ya nahi.</div>
+            <div class="step-item"><b>5. Input</b>Plain <code>password</code> + DB <code>user.password</code> (hash)</div>
+            <div class="step-item"><b>6. Output</b><code>true</code> (match) ya <code>false</code> (wrong)</div>
+            <div class="step-item"><b>7. Next</b>Match hone par JWT Token generate hota hai!</div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 4</span>
+            <span class="step-title">JWT Token Sign &amp; Return Response</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>jwt.sign()</code> ek digital signed token banata hai jisme <code>sub</code> (user ki MongoDB <code>_id</code>) aur <code>role</code> hota hai, aur expiry <code>"15m"</code> set hoti hai. Controller <code>sendSuccess(res, 200, data)</code> bhejta hai.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>userService.js</code> -> <code>jwt.sign()</code> -> <code>userController.js</code> -> <code>httpResponse.js</code> -> <code>sendSuccess(res, 200, data)</code></div>
+            <div class="step-item"><b>4. Why required?</b>Taaki agle requests par user ko baar-baar email/password na bhejna pade — sirf yeh JWT token dikhakar pehchan sabit ho jaaye!</div>
+            <div class="step-item"><b>5. Input</b>Payload <code>{ sub, role }</code>, <code>JWT_SECRET</code>, <code>{ expiresIn: "15m" }</code></div>
+            <div class="step-item"><b>6. Output</b>HTTP <code>200 OK</code> JSON: <code>{ success: true, data: { token, user: { userName, email } } }</code></div>
+            <div class="step-item"><b>7. Next</b>Client token save karta hai (memory/localStorage/cookie) aur protected APIs mein bhejta hai.</div>
+          </div>
+        </div>
+
+        <!-- FLOW D: AUTHENTICATION & AUTHORIZATION -->
+        <h3>Flow D: Authentication &amp; Authorization (<code>GET /api/v1/users/me</code> &amp; <code>GET /api/v1/users/</code>)</h3>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 1</span>
+            <span class="step-title">Authentication Middleware (<code>authenticate</code>)</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b>Client header mein <code>Authorization: Bearer &lt;token&gt;</code> bhejta hai. <code>authenticate</code> header split karke token nikaalta hai, <code>jwt.verify(token, serverConfig.JWT_SECRET)</code> chalata hai, payload mein <code>sub</code> aur valid <code>role</code> check karta hai, aur <code>req.auth = { userId: payload.sub, role: payload.role }</code> attach kar deta hai.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>src/middlewares/authenticate.js</code> -> <code>authenticate(req, res, next)</code> -> <code>jwt.verify()</code></div>
+            <div class="step-item"><b>4. Why required?</b>"Tu kaun hai?" (Identity check) — bina valid token ke koi bhi protected route access na kar sake.</div>
+            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b><code>req.headers.authorization</code> -> <code>req.auth = { userId, role }</code> (or <code>401</code>) -> Calls <code>next()</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 2</span>
+            <span class="step-title">Authorization Middleware (<code>requireAdmin</code> — Only on <code>GET /</code>)</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>GET /api/v1/users/me</code> mein yeh step nahi hota (koi bhi logged-in user apni profile dekh sakta hai). Lekin <code>GET /api/v1/users/</code> mein <code>requireAdmin</code> check karta hai ki <code>req.auth.role === "admin"</code> hai ya nahi. Nahi hai toh <code>403 Forbidden</code>!</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>src/middlewares/authenticate.js</code> -> <code>requireAdmin(req, res, next)</code></div>
+            <div class="step-item"><b>4. Why required?</b>"Kya tumhe is cheez ki permission hai?" — Normal user sabhi users ki list nahi dekh sakta, sirf Admin dekh sakta hai!</div>
+            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b><code>req.auth.role</code> -> Passes if <code>"admin"</code>, else <code>403</code> -> Calls <code>next()</code> to Controller</div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header">
+            <span class="step-num">Step 3</span>
+            <span class="step-title">Controller -> Service -> Repository -> DB -> Response</span>
+          </div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>/me</code> ke liye: <code>getCurrentUser</code> -> <code>getPublicUser(req.auth.userId)</code> -> <code>findPublicUserById</code> -> <code>User.findById(id).select("userName email -_id")</code>. Admin <code>/</code> ke liye: <code>getUsers</code> -> <code>getAllPublicUsers(req.query)</code> -> paginated users list + total count.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>userController.js</code> -> <code>userService.js</code> -> <code>userRepository.js</code> -> <code>User</code> model</div>
+            <div class="step-item"><b>4. Why required?</b>Sirf safe public fields (<code>userName</code>, <code>email</code>) DB se select karke bhejne ke liye (password aur internal <code>_id</code> hide rakhna).</div>
+            <div class="step-item"><b>5. Input -> 6. Output</b><code>req.auth.userId</code> / <code>req.query</code> -> HTTP <code>200</code> JSON data</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3 -->
+      <section id="sec3">
+        <h2>3. Har File Ko Alag-Alag Samjho (Aur Yeh Kaise Baat Karti Hain)</h2>
+        <div class="callout analogy">
+          <span class="callout-title">Real-Life Analogy: Ek Restaurant System</span>
+          Socho tumhara backend ek restaurant hai:
+          <ul>
+            <li><b><code>index.js</code></b> = Restaurant ki main building + gate jahan customers aate hain.</li>
+            <li><b><code>routes/userRouter.js</code></b> = Reception desk jo customer ko sahi counter par bhejta hai.</li>
+            <li><b><code>middlewares/</code></b> = Security Guard (order sahi format mein hai? valid ID card/token hai? admin VIP pass hai?).</li>
+            <li><b><code>controllers/userController.js</code></b> = Waiter (customer se order leta hai, kitchen ko deta hai, aur plate customer ko wapas serve karta hai — khud khana nahi banata!).</li>
+            <li><b><code>services/userService.js</code></b> = Head Chef (asli business rules: check karo email pehle se toh nahi, password compare karo, token sign karo).</li>
+            <li><b><code>repositories/userRepository.js</code></b> = Storekeeper (sirf database/store-room se samaan laata aur rakhta hai: <code>findOne</code>, <code>create</code>, <code>findById</code>).</li>
+            <li><b><code>models/user.js</code></b> = Store-room ke dabbe ka strict design (Schema) + automatic sealing machine (<code>pre("save")</code> password hashing).</li>
+            <li><b><code>utils/httpResponse.js</code></b> = Uniform serving tray (har success aur error ek hi clean JSON format mein serve hota hai).</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Files Aapas Mein Communicate Kaise Karti Hain?</h3>
+          <p>
+            Har file apna kaam <code>module.exports</code> se export karti hai, aur upar wali layer use <code>require(...)</code> se import karti hai:
+          </p>
+          <ul>
+            <li><b>HTTP Layer (<code>req, res, next</code>):</b> <code>index.js</code> -> <code>userRouter.js</code> -> <code>middleware</code> -> <code>userController.js</code>. Yahan tak Express ka <code>req</code> aur <code>res</code> object travel karta hai.</li>
+            <li><b>Pure JS Data Layer (Plain Objects &amp; Promises):</b> <code>userController</code> service ko sirf <code>req.body</code> ya <code>req.auth.userId</code> bhejta hai — service ko HTTP (<code>req</code>/<code>res</code>) se koi matlab nahi hota! Service <code>async/await</code> se repository ko call karti hai aur result ya error throw karti hai.</li>
+            <li><b>Error Bubbling:</b> Agar <code>userRepository</code> ya <code>userService</code> mein koi error throw hota hai (jaise <code>{ reason: "...", statusCode: 400 }</code>), toh woh wapas <code>userController</code> ke <code>catch (error)</code> mein aata hai aur <code>sendError(res, error)</code> client ko JSON error bhej deta hai.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SECTION 4 -->
+      <section id="sec4">
+        <h2>4. Real Example: Rahul Ke Data Ka Poora Safar</h2>
+        <p>
+          Aapne example diya:
+          <b>Name:</b> <code>Rahul</code>, <b>Email:</b> <code>rahul@gmail.com</code>, <b>Password:</b> <code>123456</code>.
+          Chaliye dekhte hain aapke <b>actual code</b> mein is exact input ke saath kya hoga!
+        </p>
+
+        <div class="callout danger">
+          <span class="callout-title">Important Catch in Your Actual Code!</span>
+          Agar Rahul password mein <code>"123456"</code> bhejta hai, toh aapke <code>src/validators/registerValidator.js</code> (line 4-5) aur <code>src/models/user.js</code> (line 29-32) ka password rule <b>FAIL</b> ho jaayega!
+          Kyunki aapke code mein <code>PASSWORD_REGEX</code> maangta hai:
+          <ul>
+            <li>Kam se kam <b>8 characters</b></li>
+            <li>Kam se kam <b>1 lowercase</b> (<code>a-z</code>)</li>
+            <li>Kam se kam <b>1 uppercase</b> (<code>A-Z</code>)</li>
+            <li>Kam se kam <b>1 number</b> (<code>0-9</code>)</li>
+            <li>Kam se kam <b>1 special character</b> (<code>@$!%*?&amp;</code>)</li>
+          </ul>
+          Toh <code>"123456"</code> par request <b>Step 3 (<code>validateRegister</code> middleware)</b> par hi ruk jaayegi aur Controller/DB tak pahunchegi hi nahi!
+        </div>
+
+        <div class="card">
+          <h4>Case 1: Rahul bhejta hai <code>password: "123456"</code> (Validation Fail Example)</h4>
+          <pre>POST /api/v1/users/
+Body: { "userName": "Rahul", "email": "rahul@gmail.com", "password": "123456" }
+
+1. express.json() -> req.body banata hai
+2. userRouter.js -> validateRegister(req, res, next) ko call karta hai
+3. registerValidator.js ->
+   - validateUserName("Rahul") -> length 5 hai (5-20 ke beech) -> PASS (null)
+   - validateEmail("rahul@gmail.com") -> regex match -> PASS (null)
+   - validatePassword("123456") -> FAIL!
+4. validateRegister.js -> Status 400 JSON return kar deta hai (next() call nahi hota!):</pre>
+          <pre>{
+  "success": false,
+  "message": "Invalid registration data",
+  "errors": [
+    "Password must be at least 8 characters and include uppercase, lowercase, a number, and a special character"
+  ]
+}</pre>
+        </div>
+
+        <div class="card">
+          <h4>Case 2: Rahul strong password <code>"Rahul@123"</code> use karta hai (Complete Success Journey)</h4>
+          <pre>1. Client bhejta hai:
+   POST /api/v1/users/
+   { "userName": "Rahul", "email": "  Rahul@Gmail.com ", "password": "Rahul@123" }
+
+2. validateRegister -> sanitizeRegisterInput():
+   req.body ban jaata hai:
+   { userName: "Rahul", email: "rahul@gmail.com", password: "Rahul@123" }
+
+3. userController.createUser(req, res) -> registerUser(req.body) call karta hai.
+
+4. userService.registerUser():
+   findUser({ email: "rahul@gmail.com" }) -> DB mein nahi mila (null).
+   createUser({ userName: "Rahul", email: "rahul@gmail.com", password: "Rahul@123", role: undefined })
+
+5. userRepository.createUser() -> User.create(...) chalata hai:
+   - userSchema: userName par `lowercase: true` laga hai -> "Rahul" ban gaya "rahul"!
+   - role default "user" set hua!
+   - pre("save") hook chala -> bcrypt.hash("Rahul@123", 10) -> "$2b$10$..." (60 char hash)
+
+6. MongoDB mein document save hua:
+   {
+     _id: ObjectId("6758..."),
+     userName: "rahul",
+     email: "rahul@gmail.com",
+     password: "$2b$10$randomSaltAndHashedPassword...",
+     role: "user",
+     createdAt: "...",
+     updatedAt: "..."
+   }
+
+7. userService.stripPassword(newUser) -> password field hata deta hai!
+
+8. userController -> sendSuccess(res, 201, userData, "successfully registered the user"):
+   {
+     "success": true,
+     "message": "successfully registered the user",
+     "data": {
+       "_id": "6758...",
+       "userName": "rahul",
+       "email": "rahul@gmail.com",
+       "role": "user",
+       "createdAt": "...",
+       "updatedAt": "..."
+     }
+   }</pre>
+        </div>
+
+        <div class="card">
+          <h4>Ab Rahul Login karta hai aur <code>/me</code> access karta hai:</h4>
+          <pre>--- LOGIN ---
+POST /api/v1/users/login
+Body: { "email": "rahul@gmail.com", "password": "Rahul@123" }
+
+1. loginUser -> authenticateUser()
+2. findUser({ email: "rahul@gmail.com" }) -> MongoDB se Rahul ka document (with hashed password) aata hai
+3. bcrypt.compare("Rahul@123", "$2b$10$...") -> returns true
+4. jwt.sign({ sub: "6758...", role: "user" }, JWT_SECRET, { expiresIn: "15m" }) -> "eyJhbGciOi..."
+5. Response 200 OK:
+   {
+     "success": true,
+     "data": {
+       "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+       "user": { "userName": "rahul", "email": "rahul@gmail.com" }
+     }
+   }
+
+--- PROFILE FETCH (/me) ---
+GET /api/v1/users/me
+Header: Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+1. authenticate middleware -> jwt.verify() token verify karta hai -> req.auth = { userId: "6758...", role: "user" }
+2. getCurrentUser -> getPublicUser("6758...") -> findPublicUserById("6758...")
+3. MongoDB query: User.findById("6758...").select("userName email -_id")
+4. Response 200 OK:
+   { "success": true, "data": { "userName": "rahul", "email": "rahul@gmail.com" } }</pre>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE FLOW SIMULATOR -->
+      <section id="sim">
+        <h2>Interactive Flow Simulator (Click Karke Data Travel Dekhein!)</h2>
+        <div class="tabs" id="simTabs">
+          <button class="tab-btn active" data-flow="regFail">Register (Password: "123456" - Fail)</button>
+          <button class="tab-btn" data-flow="regOk">Register (Password: "Rahul@123" - Success)</button>
+          <button class="tab-btn" data-flow="loginOk">Login + JWT Sign</button>
+          <button class="tab-btn" data-flow="authAdmin">GET /users (Auth + Admin Check)</button>
+        </div>
+        <div class="sim-box">
+          <div id="simBadge" class="badge code">Step 1 / 5</div>
+          <h3 id="simTitle" style="margin-top:10px;">Loading...</h3>
+          <p id="simDesc"></p>
+          <pre id="simData"></pre>
+          <div class="sim-controls">
+            <button class="btn" id="simPrev">Previous Step</button>
+            <span id="simFile" style="font-size:0.85rem; color:var(--text-muted);"></span>
+            <button class="btn primary" id="simNext">Next Step</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5 -->
+      <section id="sec5">
+        <h2>5. Important Functions Deep Dive</h2>
+
+        <div class="card">
+          <h3>1. <code>validateRegister(req, res, next)</code> &amp; <code>validateRegisterInput(body)</code></h3>
+          <ul>
+            <li><b>Kya karta hai:</b> Registration body ko clean (trim/lowercase) karta hai aur check karta hai ki <code>userName</code>, <code>email</code>, <code>password</code> rules follow kar rahe hain ya nahi.</li>
+            <li><b>Kyun use karte hain:</b> Galat data ya extra unwanted fields (jaise <code>role: "admin"</code>) ko service/DB tak pahunchne se pehle rokne ke liye.</li>
+            <li><b>Parameters:</b> <code>validateRegister</code> leta hai <code>(req, res, next)</code>. <code>validateRegisterInput</code> leta hai <code>(body)</code>.</li>
+            <li><b>Returns:</b> <code>validateRegisterInput</code> return karta hai <code>{ isValid: true, data }</code> ya <code>{ isValid: false, message, errors }</code>. Middleware valid hone par <code>next()</code> bulata hai, warna <code>res.status(400).json(...)</code>.</li>
+            <li><b>Where used:</b> <code>src/routes/userRouter.js</code> line 15 (<code>POST /api/v1/users/</code>).</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>2. <code>findUser(parameters)</code></h3>
+          <ul>
+            <li><b>Kya karta hai:</b> MongoDB ke <code>users</code> collection mein se pehla matching user document dhundh kar laata hai.</li>
+            <li><b>Kyun use karte hain:</b> Registration ke waqt duplicate email check karne ke liye, aur Login ke waqt user ka record (aur hashed password) nikaalne ke liye.</li>
+            <li><b>Parameters:</b> <code>parameters</code> object (e.g., <code>{ email: "rahul@gmail.com" }</code>).</li>
+            <li><b>Returns:</b> Promise jo resolve hota hai Mongoose User document par (agar mila) ya <code>null</code> par (agar nahi mila).</li>
+            <li><b>Where used:</b> <code>src/repositories/userRepository.js</code>; call hota hai <code>registerUser</code> aur <code>authenticateUser</code> mein.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>3. <code>bcrypt.hash(this.password, 10)</code></h3>
+          <ul>
+            <li><b>Kya karta hai:</b> Plain text password (e.g., <code>"Rahul@123"</code>) ko one-way cryptographic hash (<code>"$2b$10$..."</code>) mein convert karta hai. <code>10</code> salt rounds hain (jitna zyada number, utna slow &amp; secure against brute-force).</li>
+            <li><b>Kyun use karte hain:</b> Taaki DB mein kabhi plain password store na ho. One-way hone ki wajah se hash se asli password wapas nahi nikaala ja sakta.</li>
+            <li><b>Parameters:</b> <code>(plainPassword, saltRounds)</code> — yahan <code>this.password</code> aur <code>10</code>.</li>
+            <li><b>Returns:</b> Promise containing hashed password string.</li>
+            <li><b>Where used:</b> <code>src/models/user.js</code> lines 45-48 ke <code>userSchema.pre("save")</code> hook mein (jab bhi password modify hota hai).</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>4. <code>bcrypt.compare(password, user.password)</code></h3>
+          <ul>
+            <li><b>Kya karta hai:</b> Login mein user ke bheje hue plain password ko DB mein rakhe hashed password se compare karta hai (internally DB hash se salt nikaal kar plain password ko dobara hash karke match karta hai).</li>
+            <li><b>Kyun use karte hain:</b> Kyunki hashed password decrypt nahi ho sakta, <code>===</code> se check nahi kar sakte!</li>
+            <li><b>Parameters:</b> <code>(plainTextPassword, hashedPasswordFromDB)</code>.</li>
+            <li><b>Returns:</b> Promise returning boolean: <code>true</code> (match) ya <code>false</code> (galat password).</li>
+            <li><b>Where used:</b> <code>src/services/userService.js</code> line 116 inside <code>authenticateUser()</code>.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>5. <code>jwt.sign(payload, secret, options)</code></h3>
+          <ul>
+            <li><b>Kya karta hai:</b> Ek digitally signed JSON Web Token (3 parts: <code>Header.Payload.Signature</code>) generate karta hai.</li>
+            <li><b>Kyun use karte hain:</b> Stateless authentication ke liye — server ko har user ka session memory mein store nahi karna padta; token khud batata hai user ID (<code>sub</code>) aur <code>role</code> kya hai.</li>
+            <li><b>Parameters (in your code):</b>
+              <ol>
+                <li>Payload: <code>{ sub: user._id.toString(), role: user.role || "user" }</code></li>
+                <li>Secret: <code>serverConfig.JWT_SECRET</code></li>
+                <li>Options: <code>{ expiresIn: "15m" }</code> (15 minutes baad token expire ho jaayega)</li>
+              </ol>
+            </li>
+            <li><b>Returns:</b> Signed JWT string (e.g., <code>"eyJhbGciOi..."</code>).</li>
+            <li><b>Where used:</b> <code>src/services/userService.js</code> lines 123-127 inside <code>authenticateUser()</code>.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>6. <code>jwt.verify(token, secret)</code></h3>
+          <ul>
+            <li><b>Kya karta hai:</b> Incoming token ka signature <code>JWT_SECRET</code> se check karta hai aur dekhta hai ki token tampered (chhed-chhaad) ya expired toh nahi hai.</li>
+            <li><b>Kyun use karte hain:</b> Protected routes (<code>/me</code>, <code>/orders</code>, admin routes) par confirm karne ke liye ki token asli hai aur server ne hi issue kiya tha.</li>
+            <li><b>Parameters:</b> <code>(token, serverConfig.JWT_SECRET)</code>.</li>
+            <li><b>Returns:</b> Decoded payload object (e.g., <code>{ sub: "...", role: "user", iat: ..., exp: ... }</code>). Agar token invalid/expired ho toh Error throw karta hai (jise <code>try/catch</code> pakad kar <code>401</code> bhejta hai).</li>
+            <li><b>Where used:</b> <code>src/middlewares/authenticate.js</code> line 24 inside <code>authenticate()</code>.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SECTION 6 -->
+      <section id="sec6">
+        <h2>6. Clean Flow Diagrams (Har Arrow Ka Matlab)</h2>
+
+        <h3>A. User Registration Flow (<code>POST /api/v1/users/</code>)</h3>
+        <div class="flow-box">
+          <div class="flow-node">User (Client / Postman / Frontend)</div>
+          <div class="flow-arrow">↓ <span>HTTP POST request + JSON body bhejta hai</span></div>
+          <div class="flow-node">index.js<small>express.json() &amp; app.use('/api/v1/users', userRoute)</small></div>
+          <div class="flow-arrow">↓ <span>JSON parse karke /api/v1/users router ko bhejta hai</span></div>
+          <div class="flow-node">Routes (userRouter.js)<small>userRoute.post('/', validateRegister, createUser)</small></div>
+          <div class="flow-arrow">↓ <span>Request ko pehle validation guard ke paas bhejta hai</span></div>
+          <div class="flow-node">Middleware (validateRegister.js + registerValidator.js)<small>Trim, lowercase, regex validation (fail -> 400)</small></div>
+          <div class="flow-arrow">↓ <span>next() call karke clean req.body controller ko deta hai</span></div>
+          <div class="flow-node">Controller (userController.js -> createUser)<small>registerUser(req.body) call karta hai</small></div>
+          <div class="flow-arrow">↓ <span>HTTP layer se business logic layer mein data bhejta hai</span></div>
+          <div class="flow-node">Services (userService.js -> registerUser)<small>Duplicate check -> createUser -> stripPassword</small></div>
+          <div class="flow-arrow">↓ <span>DB operations ke liye repository ko bulata hai</span></div>
+          <div class="flow-node">Repository (userRepository.js -> findUser / createUser)<small>User.findOne() &amp; User.create()</small></div>
+          <div class="flow-arrow">↓ <span>Model pre('save') mein bcrypt.hash() chalakar MongoDB mein likhta hai</span></div>
+          <div class="flow-node">Database (MongoDB 'users' collection)<small>Hashed password ke saath user save hota hai</small></div>
+          <div class="flow-arrow">↓ <span>Saved doc -> stripPassword -> sendSuccess(201)</span></div>
+          <div class="flow-node">Response (201 Created JSON to User)</div>
+        </div>
+
+        <h3>B. User Login Flow (<code>POST /api/v1/users/login</code>)</h3>
+        <div class="flow-box">
+          <div class="flow-node">User (Email + Password bhejta hai)</div>
+          <div class="flow-arrow">↓ <span>HTTP POST /api/v1/users/login</span></div>
+          <div class="flow-node">Routes (userRouter.js -> loginUser)</div>
+          <div class="flow-arrow">↓ <span>Seedha controller ko bhejta hai (koi validation middleware nahi laga hai)</span></div>
+          <div class="flow-node">Controller (userController.js -> loginUser)</div>
+          <div class="flow-arrow">↓ <span>authenticateUser(req.body) call karta hai</span></div>
+          <div class="flow-node">Services (userService.js -> authenticateUser)<small>Email normalize -> findUser -> bcrypt.compare -> jwt.sign</small></div>
+          <div class="flow-arrow">↓ <span>Email se user dhundhne ke liye</span></div>
+          <div class="flow-node">Repository (userRepository.js -> findUser) -> MongoDB</div>
+          <div class="flow-arrow">↓ <span>DB user aaya -> bcrypt.compare() true -> jwt.sign() token bana</span></div>
+          <div class="flow-node">Response (200 OK: { token, user })</div>
+        </div>
+
+        <h3>C. Protected Route Flow (<code>GET /api/v1/users/me</code> &amp; <code>GET /api/v1/users/</code>)</h3>
+        <div class="flow-box">
+          <div class="flow-node">User (Header: Authorization: Bearer &lt;token&gt;)</div>
+          <div class="flow-arrow">↓ <span>Token ke saath request aati hai</span></div>
+          <div class="flow-node">Middleware 1: authenticate()<small>jwt.verify() -> req.auth = { userId, role } (fail -> 401)</small></div>
+          <div class="flow-arrow">↓ <span>Sirf GET / (Admin route) par next guard chalta hai</span></div>
+          <div class="flow-node">Middleware 2: requireAdmin() [Only on GET /]<small>Check req.auth.role === 'admin' (fail -> 403)</small></div>
+          <div class="flow-arrow">↓ <span>Sab checks pass -> Controller -> Service -> Repository -> DB</span></div>
+          <div class="flow-node">Response (200 OK: Public User Data)</div>
+        </div>
+      </section>
+
+      <!-- SECTION 7 -->
+      <section id="sec7">
+        <h2>7. Success &amp; Failure Cases (Har Scenario Mein Kya Hota Hai?)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Scenario</th>
+              <th>Kahan Pakda Jaata Hai?</th>
+              <th>HTTP Status &amp; Message (Exact from Your Code)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>Sab sahi chala (Register)</b></td>
+              <td><code>createUser</code> -> <code>sendSuccess</code></td>
+              <td><code>201</code>: <code>"successfully registered the user"</code> + user without password</td>
+            </tr>
+            <tr>
+              <td><b>Sab sahi chala (Login)</b></td>
+              <td><code>loginUser</code> -> <code>sendSuccess</code></td>
+              <td><code>200</code>: <code>{ token, user: { userName, email } }</code></td>
+            </tr>
+            <tr>
+              <td><b>Validation fail (Register: e.g. password "123456", short name, bad email)</b></td>
+              <td><code>validateRegister.js</code> -> <code>validateRegisterInput</code></td>
+              <td><code>400</code>: <code>"Invalid registration data"</code> + <code>errors: [...]</code> (ya <code>"Request body must be an object"</code>)</td>
+            </tr>
+            <tr>
+              <td><b>User pehle se exist karta hai (Register)</b></td>
+              <td><code>userService.registerUser</code> (<code>if (user)</code>)</td>
+              <td><code>400</code>: <code>"User with given Email already exist"</code></td>
+            </tr>
+            <tr>
+              <td><b>Race Condition (2 log ek millisecond par same email se register karein)</b></td>
+              <td>MongoDB unique index throws code <code>11000</code>, caught in <code>registerUser</code></td>
+              <td><code>409</code>: <code>"Email already registered"</code></td>
+            </tr>
+            <tr>
+              <td><b>Login par email ya password missing/non-string</b></td>
+              <td><code>userService.authenticateUser</code></td>
+              <td><code>400</code>: <code>"Email and password are required"</code></td>
+            </tr>
+            <tr>
+              <td><b>Login par user exist nahi karta</b></td>
+              <td><code>authenticateUser</code> (<code>if (!user || ...)</code>)</td>
+              <td><code>401</code>: <code>"Invalid email or password"</code></td>
+            </tr>
+            <tr>
+              <td><b>Login par password galat hai</b></td>
+              <td><code>authenticateUser</code> (<code>!(await bcrypt.compare(...))</code>)</td>
+              <td><code>401</code>: <code>"Invalid email or password"</code></td>
+            </tr>
+            <tr>
+              <td><b>Protected route par token missing ya Bearer format galat</b></td>
+              <td><code>authenticate.js</code> -> <code>authenticate</code></td>
+              <td><code>401</code>: <code>"Bearer token is required"</code></td>
+            </tr>
+            <tr>
+              <td><b>Token expired / tampered / invalid payload</b></td>
+              <td><code>authenticate.js</code> -> <code>jwt.verify()</code> catch</td>
+              <td><code>401</code>: <code>"Invalid or expired token"</code></td>
+            </tr>
+            <tr>
+              <td><b>Normal user ne Admin route hit kiya (<code>GET /api/v1/users/</code>)</b></td>
+              <td><code>authenticate.js</code> -> <code>requireAdmin</code></td>
+              <td><code>403</code>: <code>"Admin access required"</code></td>
+            </tr>
+            <tr>
+              <td><b><code>/me</code> par user DB se delete ho chuka ho</b></td>
+              <td><code>userService.getPublicUser</code></td>
+              <td><code>404</code>: <code>"User not found"</code></td>
+            </tr>
+            <tr>
+              <td><b>Database error ya <code>JWT_SECRET</code> missing</b></td>
+              <td><code>sendError(res, error)</code> / <code>authenticate</code></td>
+              <td><code>500</code>: <code>"Internal server error"</code> (or <code>"Authentication is not configured"</code> in <code>authenticate</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout extra">
+          <span class="callout-title">Security Note (Why same message on wrong email &amp; wrong password?)</span>
+          Login mein jab email galat ho tab bhi <code>"Invalid email or password"</code> aata hai aur jab password galat ho tab bhi wahi aata hai.
+          Kyun? Taaki attacker ko yeh pata na chale ki kaunsa email aapki website par registered hai (ise <b>User Enumeration Attack</b> se bachav kehte hain).
+        </div>
+      </section>
+
+      <!-- SECTION 8 -->
+      <section id="sec8">
+        <h2>8. Registration aur Login Aapas Mein Kaise Jude Hain?</h2>
+        <div class="card">
+          <ul>
+            <li><b>Part 1 — Registration (Account Creation):</b> Sirf ek baar hota hai. User apna data deta hai, password <code>bcrypt.hash</code> se hash hokar MongoDB mein save hota hai, aur user ko ek unique MongoDB <code>_id</code> aur <code>role: "user"</code> mil jaata hai. <i>Note: Aapke project mein Registration par JWT token nahi milta — sirf user details return hoti hain.</i></li>
+            <li><b>Part 2 — Login (Identity Proof &amp; Token Issue):</b> User jab bhi wapas aata hai, woh email + plain password deta hai. Server DB se Registration ke time save kiya hua <b>hashed password</b> nikaalta hai, <code>bcrypt.compare</code> se verify karta hai, aur usi MongoDB <code>_id</code> + <code>role</code> ko daal kar ek <b>15-minute ka JWT Token</b> bana deta hai.</li>
+            <li><b>Part 3 — Connection (Token as Digital Pass):</b> Ab jab user koi bhi kaam karta hai (profile dekhna <code>/me</code>, order place karna <code>/api/v1/orders</code>, ya admin ka menu update karna <code>/api/v1/menu</code>), woh har request ke header mein wahi Login wala JWT token bhejta hai. <code>authenticate</code> middleware token verify karke <code>req.auth.userId</code> aur <code>req.auth.role</code> set kar deta hai!</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SECTION 9 -->
+      <section id="sec9">
+        <h2>9. Code vs Standard Backend Knowledge (Clean Separation)</h2>
+        <div class="card">
+          <span class="badge code">[In Your Code] Actually Implemented Right Now</span>
+          <ul>
+            <li><code>serverConfig.js</code> mein <code>JWT_EXP</code> export hai, lekin <code>userService.js</code> mein <code>expiresIn: "15m"</code> hardcoded hai.</li>
+            <li><code>registerUser</code> mein <code>role: userDetails.role</code> pass kiya gaya hai, lekin <code>sanitizeRegisterInput</code> pehle hi sirf <code>userName, email, password</code> nikaalta hai, isliye normal register se hamesha default <code>role: "user"</code> hi banta hai (jo security ke liye bahut achha hai!).</li>
+            <li><code>POST /api/v1/users/login</code> par koi alag <code>validateLogin</code> middleware nahi hai — email/password ka check seedha <code>userService.authenticateUser</code> ke andar likha hai.</li>
+            <li>Commented-out code <code>userService.js</code> lines 1-33 par dikhta hai, aur line 33 ka Hinglish comment (<code>"YHA PAR race condition ho rha tha..."</code>) explain karta hai ki line 88 par <code>error.code === 11000</code> (409) handle kyun add kiya gaya!</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <span class="badge extra">[Extra Backend Tip] Production Improvements (Aage Seekhne Ke Liye)</span>
+          <ul>
+            <li><b>Refresh Tokens:</b> Abhi access token 15 min mein expire ho jaata hai; real-world apps mein iske saath ek long-lived Refresh Token bhi rakhte hain taaki user ko har 15 min mein login na karna pade.</li>
+            <li><b>Global Error Middleware:</b> Abhi har controller mein <code>try/catch</code> + <code>sendError</code> hai; bade projects mein Express ka 4-arg <code>(err, req, res, next)</code> global error handler bhi use hota hai.</li>
+            <li><b>Rate Limiting:</b> Login route par rate limiter lagaya jaata hai taaki koi bot lakhon password guess na kar sake.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SECTION 10 -->
+      <section id="sec10">
+        <h2>10. Final Revision (Cheat Sheet + Interview Prep)</h2>
+
+        <div class="card">
+          <h3>1. Complete Flow in 12 Simple Steps</h3>
+          <ol>
+            <li>Server start hote hi <code>index.js</code> <code>connectDB()</code> se MongoDB connect karta hai aur <code>PORT</code> par listen karta hai.</li>
+            <li>Client HTTP JSON request bhejta hai; <code>express.json()</code> use <code>req.body</code> mein badalta hai.</li>
+            <li><code>index.js</code> URL prefix (<code>/api/v1/users</code>) dekh kar request <code>userRouter.js</code> ko deta hai.</li>
+            <li>Register par <code>validateRegister</code> middleware input clean &amp; validate karta hai (fail -> <code>400</code>).</li>
+            <li>Protected routes par <code>authenticate</code> header se <code>Bearer</code> token nikaal kar <code>jwt.verify()</code> karta hai (fail -> <code>401</code>) aur <code>req.auth</code> set karta hai.</li>
+            <li>Admin routes par <code>requireAdmin</code> check karta hai <code>req.auth.role === "admin"</code> (fail -> <code>403</code>).</li>
+            <li>Controller (<code>userController.js</code>) request lekar Service function ko call karta hai.</li>
+            <li>Service (<code>userService.js</code>) rules chalata hai (duplicate check, <code>bcrypt.compare</code>, <code>jwt.sign</code>, <code>stripPassword</code>).</li>
+            <li>Repository (<code>userRepository.js</code>) Mongoose methods (<code>findOne</code>, <code>create</code>, <code>findById</code>, <code>find</code>) se DB queries chalata hai.</li>
+            <li>User save hote waqt <code>user.js</code> ka <code>pre("save")</code> hook <code>bcrypt.hash()</code> se password encrypt karta hai.</li>
+            <li>Service result wapas Controller ko deta hai (ya error throw karta hai).</li>
+            <li>Controller <code>sendSuccess()</code> ya <code>sendError()</code> se clean JSON response client ko bhej deta hai.</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <h3>2. Each File's Responsibility Table</h3>
+          <table>
+            <thead>
+              <tr><th>File</th><th>Layer</th><th>Main Responsibility</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>src/index.js</code></td><td>Entry Point</td><td>Express app, JSON parser, route mounting, DB connect &amp; server start</td></tr>
+              <tr><td><code>src/config/serverConfig.js</code></td><td>Config</td><td><code>.env</code> variables safely export karna</td></tr>
+              <tr><td><code>src/config/dbConfig.js</code></td><td>Config</td><td>Mongoose ke through MongoDB connection establish karna</td></tr>
+              <tr><td><code>src/routes/userRouter.js</code></td><td>Routes</td><td>Endpoints ko middlewares aur controllers se jodna</td></tr>
+              <tr><td><code>src/middlewares/validateRegister.js</code></td><td>Middleware</td><td>Register body validate karke invalid request ko <code>400</code> par rokna</td></tr>
+              <tr><td><code>src/validators/registerValidator.js</code></td><td>Validator</td><td>Pure sanitization &amp; regex/length validation rules</td></tr>
+              <tr><td><code>src/middlewares/authenticate.js</code></td><td>Middleware</td><td><code>authenticate</code> (JWT verify) &amp; <code>requireAdmin</code> (role check)</td></tr>
+              <tr><td><code>src/controllers/userController.js</code></td><td>Controller</td><td>HTTP <code>req</code> lena, service call karna, HTTP response bhejna</td></tr>
+              <tr><td><code>src/services/userService.js</code></td><td>Service</td><td>Core business logic (duplicate check, login check, JWT sign, pagination)</td></tr>
+              <tr><td><code>src/repositories/userRepository.js</code></td><td>Repository</td><td>Database se direct baat karne wali saari Mongoose queries</td></tr>
+              <tr><td><code>src/models/user.js</code></td><td>Model</td><td>MongoDB Schema rules + <code>pre("save")</code> bcrypt password hashing</td></tr>
+              <tr><td><code>src/utils/httpResponse.js</code></td><td>Utility</td><td>Consistent <code>sendSuccess</code> aur <code>sendError</code> JSON format</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>3. Important Functions Summary</h3>
+          <table>
+            <thead>
+              <tr><th>Function</th><th>File</th><th>Kaam (One-Liner)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>validateRegisterInput()</code></td><td><code>registerValidator.js</code></td><td>Name, email, strong password validate &amp; sanitize karta hai</td></tr>
+              <tr><td><code>findUser()</code></td><td><code>userRepository.js</code></td><td>MongoDB mein email ya filter se ek user dhundhta hai</td></tr>
+              <tr><td><code>bcrypt.hash()</code></td><td><code>user.js</code> (pre-save)</td><td>Plain password ko secure one-way hash mein badalta hai</td></tr>
+              <tr><td><code>bcrypt.compare()</code></td><td><code>userService.js</code></td><td>Login par plain password ko DB hash se match karta hai</td></tr>
+              <tr><td><code>jwt.sign()</code></td><td><code>userService.js</code></td><td>User ID aur role ke saath 15-min ka signed JWT token banata hai</td></tr>
+              <tr><td><code>jwt.verify()</code></td><td><code>authenticate.js</code></td><td>Token asli aur non-expired hai ya nahi verify karta hai</td></tr>
+              <tr><td><code>requireAdmin()</code></td><td><code>authenticate.js</code></td><td>Sirf <code>role === "admin"</code> wale users ko aage jaane deta hai</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>4. Top Interview Questions Based on This Flow</h3>
+          <details>
+            <summary>Q1: Controller, Service aur Repository ko alag-alag kyun banate hain? Ek hi file mein kyun nahi likh dete?</summary>
+            <p>Separation of Concerns ke liye! Controller sirf HTTP handle karta hai, Service sirf business logic (jaise duplicate check, JWT banana), aur Repository sirf DB queries. Kal agar MongoDB se PostgreSQL par shift karna ho toh sirf Repository badalni padegi — Controller aur Service ko chhoona bhi nahi padega!</p>
+          </details>
+          <details>
+            <summary>Q2: Authentication (401) aur Authorization (403) mein kya farak hai?</summary>
+            <p><b>Authentication (<code>authenticate</code> -> 401):</b> Check karta hai "Tum kaun ho?" (valid JWT token hai ya nahi). <b>Authorization (<code>requireAdmin</code> -> 403):</b> Login toh ho gaya, par check karta hai "Kya tumhe yeh karne ki permission hai?" (e.g., normal user <code>GET /api/v1/users/</code> nahi dekh sakta, sirf admin dekh sakta hai).</p>
+          </details>
+          <details>
+            <summary>Q3: Aapke project mein password hashing Controller ya Service ki jagah Model ke <code>pre("save")</code> hook mein kyun hai?</summary>
+            <p>Model mein rakhne se fayda yeh hota hai ki chahe user Registration route se bane ya <code>seedAdmin.js</code> script se bane — jab bhi <code>User.create()</code> ya <code>.save()</code> chalega, password automatically hash ho jaayega, kabhi galti se plain password save nahi hoga.</p>
+          </details>
+          <details>
+            <summary>Q4: Jab email duplicate check <code>findUser()</code> se pehle hi kar liya, toh <code>error.code === 11000</code> (409) handle karne ki kya zaroorat thi?</summary>
+            <p><b>Race Condition</b> ki wajah se! Agar 2 requests bilkul ek hi millisecond par aayein, toh dono ke liye <code>findUser()</code> ko <code>null</code> mil sakta hai. Phir dono <code>User.create()</code> chalayengi — pehli save ho jaayegi, aur doosri par MongoDB ka <code>unique: true</code> index <code>11000</code> error dega, jise pakad kar code cleanly <code>409 Conflict</code> return karta hai.</p>
+          </details>
+          <details>
+            <summary>Q5: JWT mein <code>sub</code> aur <code>role</code> kya hai, aur kya password JWT mein rakh sakte hain?</summary>
+            <p><code>sub</code> (Subject) standard JWT claim hai jisme user ki unique <code>_id</code> rakhi jaati hai, aur <code>role</code> authorization ke liye. JWT sirf Base64 encoded hota hai (encrypted nahi!), koi bhi use decode karke padh sakta hai — isliye JWT payload mein kabhi bhi password ya sensitive secret nahi rakhte!</p>
+          </details>
+        </div>
+
+        <div class="card">
+          <h3>5. Short Revision Diagram (Ek Nazar Mein Yaad Karne Ke Liye)</h3>
+          <pre>[REGISTER]  Client -> express.json -> userRouter -> validateRegister -> createUser -> registerUser -> findUser -> createUser -> pre('save') bcrypt.hash -> MongoDB -> stripPassword -> 201
+
+[LOGIN]     Client -> express.json -> userRouter -> loginUser -> authenticateUser -> findUser -> bcrypt.compare -> jwt.sign -> 200 (Token)
+
+[PROTECTED] Client (+ Bearer Token) -> authenticate (jwt.verify -> req.auth) -> [requireAdmin if Admin route] -> Controller -> Service -> Repository -> MongoDB -> 200</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // Theme toggle
+    const themeBtn = document.getElementById("themeToggle");
+    themeBtn.addEventListener("click", () => {
+      document.body.classList.toggle("light");
+      themeBtn.textContent = document.body.classList.contains("light")
+        ? "Switch to Dark Mode"
+        : "Switch to Light Mode";
+    });
+
+    // Interactive Flow Simulator Data (100% matching Backend/src code)
+    const flows = {
+      regFail: [
+        {
+          file: "Client -> src/index.js",
+          title: "Step 1: Rahul ne weak password '123456' bheja",
+          desc: "POST /api/v1/users/ par request aati hai. express.json() JSON body ko req.body mein parse karta hai aur /api/v1/users prefix match karke userRouter ko deta hai.",
+          data: 'req.body = {\n  "userName": "Rahul",\n  "email": "rahul@gmail.com",\n  "password": "123456"\n}'
+        },
+        {
+          file: "src/routes/userRouter.js",
+          title: "Step 2: Router ne Guard (validateRegister) ko bulaya",
+          desc: "userRoute.post('/', validateRegister, createUser) match hota hai. Controller createUser se pehle middleware validateRegister chalta hai.",
+          data: "Route match: POST /\nPipeline: [ validateRegister ] -> [ createUser ]"
+        },
+        {
+          file: "src/middlewares/validateRegister.js -> registerValidator.js",
+          title: "Step 3: Password Validation FAIL! (Yahin Request Ruk Gayi)",
+          desc: "validatePassword('123456') PASSWORD_REGEX check karta hai (min 8 chars, upper, lower, digit, special char). '123456' fail ho jaata hai, isliye next() call nahi hota aur yahin se 400 error return ho jaata hai!",
+          data: 'HTTP 400 Bad Request\n{\n  "success": false,\n  "message": "Invalid registration data",\n  "errors": [\n    "Password must be at least 8 characters and include uppercase, lowercase, a number, and a special character"\n  ]\n}'
+        }
+      ],
+      regOk: [
+        {
+          file: "Client -> src/index.js -> userRouter.js",
+          title: "Step 1: Rahul ne valid strong password 'Rahul@123' bheja",
+          desc: "express.json() request parse karta hai aur userRouter POST '/' par validateRegister chalata hai.",
+          data: 'req.body = {\n  "userName": "Rahul",\n  "email": "Rahul@gmail.com",\n  "password": "Rahul@123"\n}'
+        },
+        {
+          file: "src/middlewares/validateRegister.js -> registerValidator.js",
+          title: "Step 2: Sanitize + Validate PASS!",
+          desc: "sanitizeRegisterInput() userName trim karta hai aur email ko lowercase karta hai. Teeno fields rules pass karti hain, req.body overwrite hota hai aur next() call hota hai.",
+          data: 'Cleaned req.body = {\n  "userName": "Rahul",\n  "email": "rahul@gmail.com",\n  "password": "Rahul@123"\n}\n-> Calling next()'
+        },
+        {
+          file: "src/controllers/userController.js -> userService.js",
+          title: "Step 3: Controller -> Service (Duplicate Check)",
+          desc: "createUser(req, res) registerUser(req.body) call karta hai. registerUser pehle findUser({ email: 'rahul@gmail.com' }) se DB check karta hai -> null milta hai.",
+          data: 'findUser({ email: "rahul@gmail.com" })\n-> Result: null (koi duplicate user nahi hai)'
+        },
+        {
+          file: "src/repositories/userRepository.js -> src/models/user.js",
+          title: "Step 4: DB Create + pre('save') Bcrypt Hash",
+          desc: "User.create() chalne se theek pehle userSchema.pre('save') hook bcrypt.hash('Rahul@123', 10) chalata hai aur userName ko schema lowercase: true se 'rahul' banakar MongoDB mein save karta hai.",
+          data: 'Saved MongoDB Document:\n{\n  _id: "6758a1b2c3d4...",\n  userName: "rahul",\n  email: "rahul@gmail.com",\n  password: "$2b$10$hashedPasswordString...",\n  role: "user"\n}'
+        },
+        {
+          file: "src/services/userService.js -> userController.js -> httpResponse.js",
+          title: "Step 5: stripPassword() & 201 Created Response",
+          desc: "stripPassword(newUser) response mein se password hata deta hai aur sendSuccess(res, 201, userData, 'successfully registered the user') bhej deta hai.",
+          data: 'HTTP 201 Created\n{\n  "success": true,\n  "message": "successfully registered the user",\n  "data": {\n    "_id": "6758a1b2c3d4...",\n    "userName": "rahul",\n    "email": "rahul@gmail.com",\n    "role": "user"\n  }\n}'
+        }
+      ],
+      loginOk: [
+        {
+          file: "Client -> src/routes/userRouter.js -> userController.js",
+          title: "Step 1: Rahul Login Request Bhejta Hai",
+          desc: "POST /api/v1/users/login par loginUser(req, res) seedha authenticateUser(req.body) ko call karta hai.",
+          data: 'req.body = {\n  "email": "rahul@gmail.com",\n  "password": "Rahul@123"\n}'
+        },
+        {
+          file: "src/services/userService.js -> userRepository.js",
+          title: "Step 2: User Fetch & bcrypt.compare()",
+          desc: "Email trim+lowercase hota hai. findUser({ email }) MongoDB se Rahul ka doc laata hai. Phir bcrypt.compare('Rahul@123', user.password) true return karta hai.",
+          data: 'DB User Found: { _id: "6758...", role: "user", password: "$2b$10$..." }\nbcrypt.compare("Rahul@123", user.password) => true'
+        },
+        {
+          file: "src/services/userService.js -> userController.js",
+          title: "Step 3: jwt.sign() Token Generation & 200 Response",
+          desc: "jwt.sign({ sub: user._id.toString(), role: 'user' }, JWT_SECRET, { expiresIn: '15m' }) token banata hai aur 200 OK mein wapas bhejta hai.",
+          data: 'HTTP 200 OK\n{\n  "success": true,\n  "data": {\n    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",\n    "user": {\n      "userName": "rahul",\n      "email": "rahul@gmail.com"\n    }\n  }\n}'
+        }
+      ],
+      authAdmin: [
+        {
+          file: "Client -> src/routes/userRouter.js",
+          title: "Step 1: Token ke Saath GET /api/v1/users/ Hit Hua",
+          desc: "Is route par 2 middlewares lage hain: pehle authenticate (Identity check), phir requireAdmin (Role check).",
+          data: 'GET /api/v1/users/?page=1&limit=10\nHeader: Authorization: Bearer eyJhbGciOi...'
+        },
+        {
+          file: "src/middlewares/authenticate.js -> authenticate()",
+          title: "Step 2: Authentication (jwt.verify)",
+          desc: "Header se token split hota hai, jwt.verify() token ko JWT_SECRET se check karta hai, aur req.auth = { userId: payload.sub, role: payload.role } set karta hai.",
+          data: 'Decoded Payload -> req.auth = {\n  userId: "6758a1b2c3d4...",\n  role: "user"   // (agar Admin token hota toh "admin")\n}'
+        },
+        {
+          file: "src/middlewares/authenticate.js -> requireAdmin()",
+          title: "Step 3: Authorization (Admin Role Check)",
+          desc: "Agar req.auth.role === 'user' hai, toh requireAdmin yahin 403 Forbidden bhej dega! Sirf 'admin' role hone par next() call hokar getUsers -> getAllPublicUsers -> DB query chalegi.",
+          data: 'If role !== "admin" -> HTTP 403:\n{ "success": false, "message": "Admin access required" }\n\nIf role === "admin" -> HTTP 200:\n{ "success": true, "data": { "users": [...], "pagination": {...} } }'
+        }
+      ]
+    };
+
+    let activeFlow = "regFail";
+    let stepIndex = 0;
+
+    const simTabs = document.getElementById("simTabs");
+    const simBadge = document.getElementById("simBadge");
+    const simTitle = document.getElementById("simTitle");
+    const simDesc = document.getElementById("simDesc");
+    const simData = document.getElementById("simData");
+    const simFile = document.getElementById("simFile");
+    const simPrev = document.getElementById("simPrev");
+    const simNext = document.getElementById("simNext");
+
+    function renderSim() {
+      const list = flows[activeFlow];
+      const item = list[stepIndex];
+      simBadge.textContent = `Step ${stepIndex + 1} / ${list.length}`;
+      simTitle.textContent = item.title;
+      simDesc.textContent = item.desc;
+      simData.textContent = item.data;
+      simFile.textContent = "Executing: " + item.file;
+      simPrev.disabled = stepIndex === 0;
+      simNext.disabled = stepIndex === list.length - 1;
+    }
+
+    simTabs.addEventListener("click", (e) => {
+      const btn = e.target.closest(".tab-btn");
+      if (!btn) return;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeFlow = btn.dataset.flow;
+      stepIndex = 0;
+      renderSim();
+    });
+
+    simPrev.addEventListener("click", () => {
+      if (stepIndex > 0) {
+        stepIndex--;
+        renderSim();
+      }
+    });
+
+    simNext.addEventListener("click", () => {
+      if (stepIndex < flows[activeFlow].length - 1) {
+        stepIndex++;
+        renderSim();
+      }
+    });
+
+    renderSim();
+  </script>
+</body>
+</html>

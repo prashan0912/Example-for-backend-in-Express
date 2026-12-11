@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order Module Data Flow Guide (Node.js + Express + MongoDB + JWT)</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-elev: #121931;
+      --bg-card: #161f3b;
+      --bg-code: #0d1326;
+      --border: #28355e;
+      --text: #e6ecff;
+      --text-muted: #9fb0db;
+      --accent: #60a5fa;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --purple: #c084fc;
+      --cyan: #22d3ee;
+      --shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    body.light {
+      --bg: #f4f7fb;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-code: #f1f5f9;
+      --border: #d8e1f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #2563eb;
+      --accent-2: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+      --cyan: #0891b2;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 20px;
+    }
+    .topbar-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-right: 6px; }
+    .mod-link {
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      background: var(--bg-card);
+    }
+    .mod-link:hover { border-color: var(--accent); color: var(--text); }
+    .mod-link.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .layout { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+    }
+    .brand { font-size: 1.05rem; font-weight: 800; margin-bottom: 6px; color: var(--accent); }
+    .brand-sub { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 16px; }
+    .theme-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+    }
+    .theme-btn:hover { border-color: var(--accent); }
+
+    .nav-list { list-style: none; padding: 0; margin: 0; }
+    .nav-list li { margin-bottom: 4px; }
+    .nav-list a {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 8px;
+      text-decoration: none;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      font-weight: 500;
+    }
+    .nav-list a:hover { background: rgba(96, 165, 250, 0.12); color: var(--text); }
+
+    .main { padding: 28px 42px 80px; max-width: 1080px; width: 100%; margin: 0 auto; }
+
+    .hero {
+      background: linear-gradient(135deg, rgba(192, 132, 252, 0.16), rgba(37, 99, 235, 0.16));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 28px;
+      box-shadow: var(--shadow);
+    }
+    .hero h1 { margin: 0 0 10px; font-size: 1.9rem; line-height: 1.25; }
+    .hero p { margin: 0; color: var(--text-muted); }
+
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+    .badge.code { color: var(--accent); border-color: rgba(96, 165, 250, 0.45); }
+    .badge.analogy { color: var(--accent-2); border-color: rgba(52, 211, 153, 0.45); }
+    .badge.extra { color: var(--warn); border-color: rgba(251, 191, 36, 0.45); }
+
+    section { margin-top: 34px; scroll-margin-top: 20px; }
+    h2 {
+      font-size: 1.45rem;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+      color: var(--accent);
+    }
+    h3 { font-size: 1.12rem; margin: 20px 0 10px; color: var(--cyan); }
+    h4 { font-size: 0.98rem; margin: 14px 0 8px; color: var(--purple); }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: rgba(96, 165, 250, 0.08);
+      padding: 12px 16px;
+      border-radius: 0 10px 10px 0;
+      margin: 14px 0;
+    }
+    .callout.analogy { border-left-color: var(--accent-2); background: rgba(52, 211, 153, 0.08); }
+    .callout.extra { border-left-color: var(--warn); background: rgba(251, 191, 36, 0.09); }
+    .callout.danger { border-left-color: var(--danger); background: rgba(248, 113, 113, 0.09); }
+    .callout-title {
+      font-weight: 800;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 0.87em;
+      color: var(--cyan);
+    }
+
+    pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      margin: 12px 0;
+    }
+
+    .step-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+    }
+    .step-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .step-num {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .step-title { font-weight: 700; font-size: 1.02rem; }
+    .step-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+    .step-item {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.87rem;
+    }
+    .step-item b { display: block; font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px; }
+
+    .flow-box {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      margin: 14px 0;
+    }
+    .flow-node {
+      display: inline-block;
+      min-width: 240px;
+      max-width: 100%;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--accent);
+      background: var(--bg-card);
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .flow-node small { display: block; font-weight: 400; color: var(--text-muted); font-size: 0.78rem; margin-top: 2px; }
+    .flow-arrow { font-size: 1.15rem; color: var(--accent-2); margin: 6px 0; font-weight: 700; }
+    .flow-arrow span { display: block; font-size: 0.78rem; color: var(--text-muted); font-weight: 400; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 0.9rem;
+      background: var(--bg-card);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--bg-code); color: var(--accent); font-weight: 700; font-size: 0.83rem; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tab-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.86rem;
+    }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .sim-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .sim-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    details {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 10px;
+    }
+    summary { cursor: pointer; font-weight: 700; color: var(--text); }
+    details p { margin: 10px 0 0; color: var(--text-muted); }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .main { padding: 20px 16px 60px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">Order Module Guide</div>
+      <div class="brand-sub">Server Price Calc, Snapshots, Populate &amp; State Machine</div>
+      <button class="theme-btn" id="themeToggle">Switch to Light Mode</button>
+      <ul class="nav-list">
+        <li><a href="#sec1">1. Order Map &amp; Endpoints</a></li>
+        <li><a href="#sec2">2. Complete Data Flow (Order Place + Status)</a></li>
+        <li><a href="#sec3">3. Har File Ka Role + Populate &amp; Snapshot</a></li>
+        <li><a href="#sec4">4. Real Example: Rahul Orders 2 Pizzas</a></li>
+        <li><a href="#sim">Interactive Flow Simulator</a></li>
+        <li><a href="#sec5">5. Important Functions Deep Dive</a></li>
+        <li><a href="#sec6">6. Clean Flow Diagrams &amp; State Machine</a></li>
+        <li><a href="#sec7">7. Success &amp; Failure Cases</a></li>
+        <li><a href="#sec8">8. Users + Menu + Order Connection</a></li>
+        <li><a href="#sec9">9. Code vs Extra Knowledge</a></li>
+        <li><a href="#sec10">10. Final Revision &amp; Interview Qs</a></li>
+      </ul>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <span class="topbar-label">Modules:</span>
+        <a class="mod-link" href="index.html">Users &amp; Auth</a>
+        <a class="mod-link" href="menu.html">Menu Module</a>
+        <a class="mod-link active" href="order.html">Order Module</a>
+      </div>
+
+      <div class="hero">
+        <h1>Order Module Data Flow Guide (Hinglish)</h1>
+        <p>
+          Yeh guide aapke <code>orderRouter.js</code>, <code>validateOrder.js</code>, <code>orderValidator.js</code>,
+          <code>orderController.js</code>, <code>orderService.js</code>, <code>orderRepository.js</code> aur <code>order.js</code>
+          ke exact code par based hai — yahan aap seekhenge <b>Server-Side Price Calculation</b>,
+          <b>Cross-Repository Calls (Order + Menu)</b>, <b>Ownership Authorization (<code>403</code>)</b>,
+          <b>Mongoose <code>.populate()</code></b>, aur <b>Order Status State Machine</b>!
+        </p>
+        <div class="badge-row">
+          <span class="badge code">[In Your Code] = Exact Order implementation</span>
+          <span class="badge analogy">[Real-Life Analogy] = Takeaway Order Slip</span>
+          <span class="badge extra">[Extra Backend Tip] = Security &amp; Architecture</span>
+        </div>
+      </div>
+
+      <!-- SECTION 1 -->
+      <section id="sec1">
+        <h2>1. Order Module Map: Files &amp; API Endpoints</h2>
+        <div class="card">
+          <h3>Order Files in <code>Backend/src/</code></h3>
+          <pre>src/
+├── index.js                          -> app.use('/api/v1/orders', orderRouter)
+├── routes/orderRouter.js             -> 5 protected endpoints (har route par `authenticate` zaroori hai!)
+├── middlewares/
+│   ├── authenticate.js               -> authenticate (sabhi 5 routes) + requireAdmin (GET / aur PATCH /:orderId/status)
+│   └── validateOrder.js              -> validateCreateOrder, validateOrderStatus, validateOrderQuery, validateOrderIdParam
+├── validators/orderValidator.js      -> validateCreateOrderInput, validateOrderStatusInput, validateOrderQueryInput
+├── controllers/orderController.js    -> createOrder, getMyOrders, getOrders, getOrder, updateOrderStatus
+├── services/orderService.js          -> placeTakeawayOrder, buildOrderItemsAndTotal, getUserOrders, getAllOrders, getOrderById, changeOrderStatus
+├── repositories/
+│   ├── orderRepository.js            -> Order.create, findOne().populate(), find().populate(), countDocuments, findOneAndUpdate
+│   └── menuRepository.js             -> findMenuItemsByItemIds(uniqueItemIds) (Order service Menu repo ko call karta hai!)
+├── models/order.js                   -> Order Schema + orderItemSchema + ORDER_STATUSES + PAYMENT_METHODS
+└── utils/idGenerator.js              -> generateOrderId() -> ORD-YYYYMMDD-XXXXXX</pre>
+        </div>
+
+        <div class="card">
+          <h3>All 5 Order Endpoints (Exact from <code>src/routes/orderRouter.js</code>)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Method &amp; URL</th>
+                <th>Middleware Pipeline (Order!)</th>
+                <th>Controller -> Service</th>
+                <th>Who Can Access?</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>POST /api/v1/orders/</code></td>
+                <td><code>authenticate</code> -> <code>validateCreateOrder</code></td>
+                <td><code>createOrder</code> -> <code>placeTakeawayOrder</code></td>
+                <td>Any Logged-in User (Admin or User)</td>
+              </tr>
+              <tr>
+                <td><code>GET /api/v1/orders/my</code></td>
+                <td><code>authenticate</code> -> <code>validateOrderQuery</code></td>
+                <td><code>getMyOrders</code> -> <code>getUserOrders</code></td>
+                <td>Logged-in User (Sirf apna <code>req.auth.userId</code> filter lagta hai)</td>
+              </tr>
+              <tr>
+                <td><code>GET /api/v1/orders/</code></td>
+                <td><code>authenticate</code> -> <code>requireAdmin</code> -> <code>validateOrderQuery</code></td>
+                <td><code>getOrders</code> -> <code>getAllOrders</code></td>
+                <td>Admin Only (Saare users ke saare orders)</td>
+              </tr>
+              <tr>
+                <td><code>GET /api/v1/orders/:orderId</code></td>
+                <td><code>authenticate</code> -> <code>validateOrderIdParam</code></td>
+                <td><code>getOrder</code> -> <code>getOrderById</code></td>
+                <td>Order Owner OR Admin (Service ownership check karta hai!)</td>
+              </tr>
+              <tr>
+                <td><code>PATCH /api/v1/orders/:orderId/status</code></td>
+                <td><code>authenticate</code> -> <code>requireAdmin</code> -> <code>validateOrderIdParam</code> -> <code>validateOrderStatus</code></td>
+                <td><code>updateOrderStatus</code> -> <code>changeOrderStatus</code></td>
+                <td>Admin Only (Status transitions enforce hote hain)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 2 -->
+      <section id="sec2">
+        <h2>2. Complete Data Flow (Exact Execution Order)</h2>
+
+        <h3>Flow A: Place Takeaway Order (<code>POST /api/v1/orders/</code>)</h3>
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">Step 1</span><span class="step-title"><code>authenticate</code> Middleware (Token -> <code>req.auth.userId</code>)</span></div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b>User header mein JWT bhejta hai. <code>authenticate</code> verify karke <code>req.auth = { userId, role }</code> set karta hai. Client ko body mein apni <code>userId</code> bhejne ki zaroorat (aur permission) nahi hoti!</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>authenticate.js</code> -> <code>authenticate()</code></div>
+            <div class="step-item"><b>4. Why required?</b>Security! Koi hacker kisi aur ki <code>userId</code> body mein bhej kar uske naam par order na daal de.</div>
+            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b>Bearer Token -> <code>req.auth.userId</code> -> Next: <code>validateCreateOrder</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">Step 2</span><span class="step-title">Body Validation (<code>validateCreateOrder</code>)</span></div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b>Check karta hai: <code>items</code> non-empty array ho (max 50 entries), har item mein valid <code>ITM-XXXXXX</code> ho, <code>size</code> valid ho (default <code>"regular"</code>), <code>quantity</code> integer 1..50 ho, <code>paymentMethod</code> valid ho (default <code>"pay_at_counter"</code>).</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>validateBody.js</code> -> <code>orderValidator.js</code> -> <code>validateCreateOrderInput()</code> + <code>validateOrderItem()</code></div>
+            <div class="step-item"><b>4. Why required?</b>Note karo: agar client galti se body mein <code>totalAmount: 1</code> ya <code>unitPrice: 0</code> bhej bhi de, toh validator use ignore kar deta hai!</div>
+            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b>Raw <code>req.body</code> -> Clean <code>{ items, pickupNotes, paymentMethod }</code> -> <code>orderController.createOrder</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">Step 3</span><span class="step-title">Server-Side Price Lookup via <code>menuRepository</code></span></div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>placeTakeawayOrder(req.auth.userId, req.body)</code> <code>buildOrderItemsAndTotal()</code> chalata hai. Yeh unique <code>itemId</code>s nikaal kar <code>menuRepository.findMenuItemsByItemIds()</code> se MongoDB se asli MenuItems laata hai!</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>orderService.js</code> -> <code>buildOrderItemsAndTotal()</code> -> <code>menuRepository.js</code> -> <code>findMenuItemsByItemIds()</code></div>
+            <div class="step-item"><b>4. Why required?</b>Never trust client prices! Server khud check karta hai ki item exist karta hai (<code>404</code>), <code>isAvailable === true</code> hai (<code>400</code>), aur requested size ka price available hai (<code>400</code>).</div>
+            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b><code>requestedItems</code> -> <code>{ items: resolvedItemsWithPrices, totalAmount }</code> -> Next: <code>orderRepository.createOrder</code></div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">Step 4</span><span class="step-title">Generate <code>ORD-YYYYMMDD-XXXXXX</code> &amp; Save Order</span></div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>generateOrderId()</code> aaj ki UTC date ke saath ID banata hai (e.g. <code>ORD-20261211-A8K2P1</code>). <code>orderRepository.createOrder()</code> MongoDB mein save karta hai (default <code>status: "pending"</code>, <code>paymentStatus: "pending"</code>), aur controller <code>201 Created</code> bhejta hai.</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>idGenerator.js</code> -> <code>orderRepository.js</code> (<code>createOrder</code>) -> <code>Order.create()</code> -> <code>sendSuccess(201)</code></div>
+            <div class="step-item"><b>4. Why required?</b>Har item ka <code>name</code> aur <code>unitPrice</code> order ke andar snapshot ke roop mein save hota hai taaki future mein menu price badalne par purana bill na badle!</div>
+            <div class="step-item"><b>5. Input -> 6. Output</b>Computed order data -> HTTP <code>201</code> JSON</div>
+          </div>
+        </div>
+
+        <h3>Flow B: View Single Order with Ownership Check (<code>GET /api/v1/orders/:orderId</code>)</h3>
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">Step 1-3</span><span class="step-title">Auth + Param Validation + Ownership Check in Service</span></div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>authenticate</code> token verify karta hai; <code>validateOrderIdParam</code> URL ke <code>:orderId</code> ko uppercase karke <code>ORD-YYYYMMDD-XXXXXX</code> regex check karta hai. Phir <code>getOrderById(orderId, req.auth)</code> order laata hai (with <code>.populate("user", "userName email")</code>) aur check karta hai: kya requester <code>admin</code> hai ya order ka owner (<code>ownerId === auth.userId</code>)? Nahi toh <code>403 "Access denied"</code>!</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>authenticate.js</code> -> <code>validateParam.js</code> -> <code>orderController.getOrder</code> -> <code>orderService.getOrderById</code> -> <code>orderRepository.findOrderByOrderId</code></div>
+            <div class="step-item"><b>4. Why required?</b><b>IDOR (Insecure Direct Object Reference)</b> attack rokne ke liye — Rahul sirf apna order dekh sake, kisi aur ka nahi!</div>
+          </div>
+        </div>
+
+        <h3>Flow C: Admin Update Order Status (<code>PATCH /api/v1/orders/:orderId/status</code>)</h3>
+        <div class="step-card">
+          <div class="step-header"><span class="step-num">Step 1-3</span><span class="step-title">Admin Auth + Status Transition State Machine</span></div>
+          <div class="step-grid">
+            <div class="step-item"><b>1. What happens?</b><code>authenticate</code> + <code>requireAdmin</code> + <code>validateOrderIdParam</code> + <code>validateOrderStatus</code> ke baad <code>changeOrderStatus(orderId, nextStatus)</code> DB se current order laata hai aur <code>ALLOWED_STATUS_TRANSITIONS[order.status]</code> check karta hai. Agar valid transition hai, tabhi <code>updateOrderStatusByOrderId</code> chalta hai!</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>orderService.js</code> (<code>changeOrderStatus</code>) -> <code>orderRepository.js</code> (<code>updateOrderStatusByOrderId</code>)</div>
+            <div class="step-item"><b>4. Why required?</b>Taaki koi <code>picked_up</code> ya <code>cancelled</code> order ko galti se wapas <code>preparing</code> na kar de!</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3 -->
+      <section id="sec3">
+        <h2>3. Har File Ko Alag-Alag Samjho (Cross-Repo, Populate &amp; Snapshot)</h2>
+        <div class="callout analogy">
+          <span class="callout-title">Real-Life Analogy: Takeaway Counter Order Slip</span>
+          <ul>
+            <li><b>Client never writes the bill:</b> Customer counter par sirf bolta hai "2 Medium Margherita Pizza chahiye" (itemId, size, quantity). Rate list (Menu DB) se dekh kar <b>Cashier (<code>orderService</code>)</b> khud total calculate karta hai!</li>
+            <li><b>Order Item Snapshot:</b> Bill par item ka naam aur us din ka price likh diya jaata hai. Kal agar Pizza ₹349 se ₹399 ka ho jaaye, toh purane bill par ₹349 hi likha rahega!</li>
+            <li><b><code>.populate("user", "userName email")</code>:</b> Order document mein sirf user ki MongoDB <code>_id</code> store hoti hai (reference). <code>.populate()</code> automatically Users collection se us user ka <code>userName</code> aur <code>email</code> utha kar order ke saath jod deta hai!</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SECTION 4 -->
+      <section id="sec4">
+        <h2>4. Real Example: Rahul 2 Medium Pizza Order Karta Hai</h2>
+        <div class="card">
+          <pre>1. Rahul (logged in with JWT) sends:
+   POST /api/v1/orders/
+   Header: Authorization: Bearer &lt;rahul_token&gt;
+   Body: {
+     "items": [
+       { "itemId": "itm-7x9k2m", "size": "medium", "quantity": 2 }
+     ],
+     "pickupNotes": "  Extra oregano please  ",
+     "paymentMethod": "pay_at_counter"
+   }
+
+2. authenticate -> req.auth = { userId: "6758a1b2...", role: "user" }
+3. validateCreateOrder -> normalizes itemId to "ITM-7X9K2M", trims pickupNotes -> next()
+4. orderController.createOrder -> placeTakeawayOrder("6758a1b2...", req.body)
+5. buildOrderItemsAndTotal():
+   - Calls menuRepository.findMenuItemsByItemIds(["ITM-7X9K2M"])
+   - Finds Margherita Pizza: isAvailable = true, prices.medium = 349
+   - Calculates totalAmount = 349 * 2 = 698
+6. generateOrderId() -> "ORD-20261211-K4M9Q2"
+7. orderRepository.createOrder() -> saves in MongoDB 'orders' collection
+8. Response 201 Created:
+   {
+     "success": true,
+     "message": "Takeaway order placed successfully",
+     "data": {
+       "orderId": "ORD-20261211-K4M9Q2",
+       "user": "6758a1b2...",
+       "items": [
+         {
+           "menuItem": "6759...",
+           "itemId": "ITM-7X9K2M",
+           "name": "Margherita Pizza",
+           "size": "medium",
+           "quantity": 2,
+           "unitPrice": 349
+         }
+       ],
+       "totalAmount": 698,
+       "pickupNotes": "Extra oregano please",
+       "paymentMethod": "pay_at_counter",
+       "paymentStatus": "pending",
+       "status": "pending"
+     }
+   }</pre>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE SIMULATOR -->
+      <section id="sim">
+        <h2>Interactive Order Flow Simulator</h2>
+        <div class="tabs" id="simTabs">
+          <button class="tab-btn active" data-flow="placeOrder">POST /orders (Place Order)</button>
+          <button class="tab-btn" data-flow="idorFail">GET /orders/:id (Wrong User - 403)</button>
+          <button class="tab-btn" data-flow="statusOk">PATCH /:id/status (Valid Transition)</button>
+          <button class="tab-btn" data-flow="statusFail">PATCH /:id/status (Invalid Jump - 400)</button>
+        </div>
+        <div class="sim-box">
+          <div id="simBadge" class="badge code">Step 1 / 4</div>
+          <h3 id="simTitle" style="margin-top:10px;">Loading...</h3>
+          <p id="simDesc"></p>
+          <pre id="simData"></pre>
+          <div class="sim-controls">
+            <button class="btn" id="simPrev">Previous Step</button>
+            <span id="simFile" style="font-size:0.85rem; color:var(--text-muted);"></span>
+            <button class="btn primary" id="simNext">Next Step</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5 -->
+      <section id="sec5">
+        <h2>5. Important Functions Deep Dive</h2>
+        <div class="card">
+          <h3>1. <code>buildOrderItemsAndTotal(requestedItems)</code> in <code>orderService.js</code></h3>
+          <ul>
+            <li><b>Kya karta hai:</b> Unique <code>itemId</code>s nikaal kar ek hi DB query (<code>$in</code>) mein saare MenuItems fetch karta hai, ek fast <code>Map</code> banata hai, availability &amp; size verify karta hai, aur server par exact <code>totalAmount</code> calculate karta hai.</li>
+            <li><b>Kyun Map aur <code>$in</code> use hua?</b> Har item ke liye alag-alag loop mein DB call karne (N+1 query problem) ke bajaye sirf <b>1 DB query</b> mein saare items aa jaate hain!</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>2. <code>getOrderById(orderId, auth)</code> in <code>orderService.js</code></h3>
+          <ul>
+            <li><b>Ownership logic:</b> Kyunki <code>findOrderByOrderId</code> ne <code>.populate("user", "userName email")</code> kiya tha, <code>order.user</code> ek populated object (<code>{ _id, userName, email }</code>) ban jaata hai. Isliye code safely <code>order.user._id.toString()</code> nikaal kar <code>auth.userId</code> se compare karta hai!</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>3. <code>changeOrderStatus(orderId, nextStatus)</code> &amp; <code>ALLOWED_STATUS_TRANSITIONS</code></h3>
+          <ul>
+            <li><b>Kya karta hai:</b> Ek state machine map check karta hai ki current <code>order.status</code> se <code>nextStatus</code> par jaana allowed hai ya nahi.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SECTION 6 -->
+      <section id="sec6">
+        <h2>6. Clean Flow Diagrams &amp; Status State Machine</h2>
+        <h3>A. Order Placement Flow (<code>POST /api/v1/orders/</code>)</h3>
+        <div class="flow-box">
+          <div class="flow-node">Logged-in User (Bearer Token + { items })</div>
+          <div class="flow-arrow">↓ <span>authenticate -> req.auth = { userId, role }</span></div>
+          <div class="flow-node">validateCreateOrder -> orderController.createOrder</div>
+          <div class="flow-arrow">↓ <span>placeTakeawayOrder(req.auth.userId, req.body)</span></div>
+          <div class="flow-node">orderService -> menuRepository.findMenuItemsByItemIds()<small>Check availability, size price, compute totalAmount</small></div>
+          <div class="flow-arrow">↓ <span>generateOrderId() + Order snapshot payload</span></div>
+          <div class="flow-node">orderRepository.createOrder -> MongoDB (Order)<small>Saved with status: "pending" -> Response 201 Created</small></div>
+        </div>
+
+        <h3>B. Order Status State Machine (<code>ALLOWED_STATUS_TRANSITIONS</code>)</h3>
+        <div class="card">
+          <pre>                  ┌──────────────┐
+                  │   pending    │
+                  └──────┬───────┘
+               ┌─────────┴─────────┐
+               ▼                   ▼
+        ┌─────────────┐     ┌─────────────┐
+        │  preparing  │────▶│  cancelled  │ (Terminal: koi aage state nahi)
+        └──────┬──────┘     └─────────────┘
+               ▼
+      ┌──────────────────┐
+      │ ready_for_pickup │
+      └────────┬─────────┘
+               ▼
+        ┌─────────────┐
+        │  picked_up  │ (Terminal: koi aage state nahi)
+        └─────────────┘</pre>
+        </div>
+      </section>
+
+      <!-- SECTION 7 -->
+      <section id="sec7">
+        <h2>7. Success &amp; Failure Cases</h2>
+        <table>
+          <thead>
+            <tr><th>Scenario</th><th>Where Caught</th><th>HTTP Status &amp; Exact Message</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Order placed</td><td><code>createOrder</code> -> <code>sendSuccess</code></td><td><code>201</code>: <code>"Takeaway order placed successfully"</code></td></tr>
+            <tr><td>Empty items / bad qty / bad paymentMethod</td><td><code>validateCreateOrder</code></td><td><code>400</code>: <code>"Invalid order data"</code></td></tr>
+            <tr><td>Menu item DB mein nahi mila</td><td><code>buildOrderItemsAndTotal</code></td><td><code>404</code>: <code>"Menu item 'ITM-...' not found"</code></td></tr>
+            <tr><td>Menu item out of stock (<code>isAvailable: false</code>)</td><td><code>buildOrderItemsAndTotal</code></td><td><code>400</code>: <code>"&lt;name&gt; is currently unavailable"</code></td></tr>
+            <tr><td>Requested size (e.g. <code>large</code>) item par nahi hai</td><td><code>buildOrderItemsAndTotal</code></td><td><code>400</code>: <code>"Size 'large' is not available for &lt;name&gt;"</code></td></tr>
+            <tr><td>User A tries to view User B's order</td><td><code>orderService.getOrderById</code></td><td><code>403</code>: <code>"Access denied"</code></td></tr>
+            <tr><td>Invalid status jump (e.g. <code>pending -> picked_up</code>)</td><td><code>orderService.changeOrderStatus</code></td><td><code>400</code>: <code>"Cannot change order status from 'pending' to 'picked_up'"</code></td></tr>
+            <tr><td>Normal user tries <code>GET /orders/</code> or <code>PATCH /status</code></td><td><code>requireAdmin</code></td><td><code>403</code>: <code>"Admin access required"</code></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- SECTION 8 -->
+      <section id="sec8">
+        <h2>8. Teeno Modules Kaise Connected Hain? (Big Picture)</h2>
+        <div class="card">
+          <pre>1. USERS &amp; AUTH (index.html)  -> User register &amp; login karta hai -> JWT Token (userId + role) milta hai.
+2. MENU MODULE (menu.html)     -> Admin MenuItem create karta hai (ITM-XXXXXX, prices); Users menu browse karte hain.
+3. ORDER MODULE (order.html)   -> User JWT token ke saath items order karta hai ->
+                                  OrderService userId JWT se leta hai, prices MenuRepository se leta hai,
+                                  aur MongoDB mein User + MenuItem dono ke reference ke saath Order save karta hai!</pre>
+        </div>
+      </section>
+
+      <!-- SECTION 9 -->
+      <section id="sec9">
+        <h2>9. Code vs Extra Knowledge</h2>
+        <div class="card">
+          <span class="badge code">[In Your Code]</span>
+          <ul>
+            <li><b>Note on <code>GET /api/v1/orders/my</code> vs <code>GET /api/v1/orders/:orderId</code> order in <code>orderRouter.js</code>:</b> Notice line 20 par <code>/my</code> ko line 22 ke <code>/:orderId</code> se <b>UPAR</b> rakha gaya hai! (Waise <code>/:orderId</code> par regex <code>ORD-...</code> hai, lekin static route <code>/my</code> ko hamesha dynamic param route se upar rakhna best practice hai.)</li>
+            <li><b><code>paymentStatus</code> field:</b> Model mein <code>paymentStatus: ["pending", "paid", "failed"]</code> defined hai, lekin abhi kisi route mein online payment webhook/update implement nahi hua hai.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="badge extra">[Extra Backend Tip]</span>
+          <ul>
+            <li>Agar future mein online payment (Razorpay/Stripe) add karein, toh <code>paymentStatus</code> ko webhook verify hone ke baad hi <code>"paid"</code> mark karein, aur stock inventory management ho toh MongoDB Transactions (<code>session.withTransaction</code>) use kiye jaate hain.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SECTION 10 -->
+      <section id="sec10">
+        <h2>10. Final Revision &amp; Interview Questions</h2>
+        <div class="card">
+          <h3>Top Order Module Interview Questions</h3>
+          <details>
+            <summary>Q1: Order create karte waqt client se price ya totalAmount kyun nahi lete?</summary>
+            <p>Client-side payload koi bhi Postman/DevTools se modify karke ₹500 ka pizza ₹1 mein bhej sakta hai! Isliye server hamesha client se sirf <code>itemId, size, quantity</code> leta hai aur DB se asli prices fetch karke khud total compute karta hai.</p>
+          </details>
+          <details>
+            <summary>Q2: Order document mein <code>menuItem</code> (ObjectId ref) hone ke baad bhi <code>name</code> aur <code>unitPrice</code> dobara kyun store kiye?</summary>
+            <p>Ise <b>Data Snapshotting</b> kehte hain. Agar kal menu item ka price badh jaaye ya item delete ho jaaye, toh purane orders ka historical bill aur receipt bilkul intact rehta hai!</p>
+          </details>
+          <details>
+            <summary>Q3: <code>buildOrderItemsAndTotal</code> mein <code>new Set(...)</code> aur <code>findMenuItemsByItemIds</code> (<code>$in</code>) kyun use hua?</summary>
+            <p>Duplicate DB calls bachane aur N+1 query problem avoid karne ke liye! Ek hi pizza agar 2 alag sizes mein order hua ho tab bhi DB se 1 hi baar fetch hota hai.</p>
+          </details>
+          <details>
+            <summary>Q4: Ownership check Middleware mein kyun nahi, Service (<code>getOrderById</code>) mein kyun hai?</summary>
+            <p>Kyunki yeh check karne ke liye ki order kis user ka hai, pehle database se order fetch karna padta hai! Auth middleware ke paas sirf JWT (<code>req.auth</code>) hota hai, DB record nahi.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const themeBtn = document.getElementById("themeToggle");
+    themeBtn.addEventListener("click", () => {
+      document.body.classList.toggle("light");
+      themeBtn.textContent = document.body.classList.contains("light") ? "Switch to Dark Mode" : "Switch to Light Mode";
+    });
+
+    const flows = {
+      placeOrder: [
+        {
+          file: "authenticate.js -> validateOrder.js",
+          title: "Step 1: JWT Verify + Items Validate",
+          desc: "authenticate() req.auth.userId set karta hai; validateCreateOrder items array, size, quantity check karta hai.",
+          data: 'req.auth = { userId: "6758a1b2...", role: "user" }\nreq.body = { items: [{ itemId: "ITM-7X9K2M", size: "medium", quantity: 2 }], pickupNotes: "", paymentMethod: "pay_at_counter" }'
+        },
+        {
+          file: "orderService.js -> menuRepository.js",
+          title: "Step 2: Menu DB Lookup & Server Total Calculation",
+          desc: "findMenuItemsByItemIds(['ITM-7X9K2M']) DB se asli price (349) laata hai aur totalAmount = 698 compute karta hai.",
+          data: 'unitPrice from Menu DB: 349\ntotalAmount = 349 * 2 = 698'
+        },
+        {
+          file: "idGenerator.js -> orderRepository.js -> Order",
+          title: "Step 3: Save Order Snapshot & Return 201",
+          desc: "generateOrderId() banata hai ORD-20261211-..., aur snapshot DB mein save hokar 201 Created return hota hai.",
+          data: 'HTTP 201 Created\n{ "success": true, "message": "Takeaway order placed successfully", "data": { "orderId": "ORD-20261211-K4M9Q2", "totalAmount": 698, "status": "pending" } }'
+        }
+      ],
+      idorFail: [
+        {
+          file: "authenticate.js -> validateOrderIdParam",
+          title: "Step 1: Doosra User (Amit) Rahul ka Order Dekhne Ki Koshish Karta Hai",
+          desc: "Amit ka JWT valid hai (req.auth.userId = 'amit_id', role = 'user') aur orderId format bhi valid hai.",
+          data: 'GET /api/v1/orders/ORD-20261211-K4M9Q2\nreq.auth = { userId: "amit_999", role: "user" }'
+        },
+        {
+          file: "orderService.js -> getOrderById()",
+          title: "Step 2: Ownership Check FAIL -> 403 Access Denied!",
+          desc: "DB se order aata hai jiska owner '6758a1b2...' (Rahul) hai. auth.role !== 'admin' && ownerId !== 'amit_999' -> 403 thrown!",
+          data: 'HTTP 403 Forbidden\n{\n  "success": false,\n  "message": "Access denied"\n}'
+        }
+      ],
+      statusOk: [
+        {
+          file: "authenticate -> requireAdmin -> validateOrderStatus",
+          title: "Step 1: Admin Order Status 'preparing' Karta Hai",
+          desc: "Admin token + valid orderId + valid status ('preparing') verify hota hai.",
+          data: 'PATCH /api/v1/orders/ORD-20261211-K4M9Q2/status\nBody: { "status": "preparing" }'
+        },
+        {
+          file: "orderService.js -> changeOrderStatus()",
+          title: "Step 2: State Machine Check PASS -> DB Update -> 200 OK",
+          desc: "Current status 'pending' ke allowed next states ['preparing', 'cancelled'] hain. 'preparing' allowed hai, so DB update ho jaata hai.",
+          data: 'HTTP 200 OK\n{ "success": true, "message": "Order status updated successfully", "data": { "orderId": "ORD-20261211-K4M9Q2", "status": "preparing" } }'
+        }
+      ],
+      statusFail: [
+        {
+          file: "orderService.js -> changeOrderStatus()",
+          title: "Admin Seedha 'pending' se 'picked_up' Karne Ki Koshish Karta Hai",
+          desc: "ALLOWED_STATUS_TRANSITIONS['pending'] mein sirf ['preparing', 'cancelled'] allowed hain — 'picked_up' allowed nahi hai!",
+          data: 'HTTP 400 Bad Request\n{\n  "success": false,\n  "message": "Cannot change order status from \'pending\' to \'picked_up\'"\n}'
+        }
+      ]
+    };
+
+    let activeFlow = "placeOrder";
+    let stepIndex = 0;
+
+    function renderSim() {
+      const list = flows[activeFlow];
+      const item = list[stepIndex];
+      document.getElementById("simBadge").textContent = `Step ${stepIndex + 1} / ${list.length}`;
+      document.getElementById("simTitle").textContent = item.title;
+      document.getElementById("simDesc").textContent = item.desc;
+      document.getElementById("simData").textContent = item.data;
+      document.getElementById("simFile").textContent = "Executing: " + item.file;
+      document.getElementById("simPrev").disabled = stepIndex === 0;
+      document.getElementById("simNext").disabled = stepIndex === list.length - 1;
+    }
+
+    document.getElementById("simTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".tab-btn");
+      if (!btn) return;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeFlow = btn.dataset.flow;
+      stepIndex = 0;
+      renderSim();
+    });
+    document.getElementById("simPrev").addEventListener("click", () => { if (stepIndex > 0) { stepIndex--; renderSim(); } });
+    document.getElementById("simNext").addEventListener("click", () => { if (stepIndex < flows[activeFlow].length - 1) { stepIndex++; renderSim(); } });
+    renderSim();
+  </script>
+</body>
+</html>
