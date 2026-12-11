@@ -23,10 +23,12 @@ function sendSuccess(res, statusCode, data, message) {
 function sendError(res, error) {
   const statusCode = (error && error.statusCode) || 500;
   const message = (error && error.reason) || "Internal server error";
+  const errors = error && Array.isArray(error.errors) ? error.errors : undefined;
 
   return res.status(statusCode).json({
     success: false,
     message,
+    ...(errors ? { errors } : {}),
     data: {},
     error: {},
   });

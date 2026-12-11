@@ -1,37 +1,3 @@
-// const { findUser, createUser } = require("../repositories/userRepository");
-
-// async function registerUser(userDetails) {
-//     // console.log('hitting service layer', userDetails)
-//     const user = await findUser({
-//         email: userDetails.email,
-//     });
-//     //if user found
-//     if (user) {
-//         throw {
-//             reason: 'User with given Email and mobile Number already exist',
-//             statusCode: 400,
-//         }
-//     }
-//     //         // if user not found create new user
-//     const newUser = await createUser({
-//         userName:userDetails.userName,
-//         email: userDetails.email,
-//         password: userDetails.password,
-//     });
-//     if (!newUser) {
-//         throw {
-//             reason: "something went wrong, cannot create user",
-//             statusCode: 500
-//         }
-//     }
-//     return newUser
-// }
-// module.exports = {
-//     registerUser,
-// };
-
-// YHA PAR race condition ho rha tha to email schema me unique likhna jaruri hai or 
-
 const {
     findUser,
     createUser,
@@ -44,7 +10,6 @@ const {
     buildPaginationMeta,
 } = require("../utils/pagination");
 
-//for login user 
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const serverConfig = require("../config/serverConfig");
@@ -58,30 +23,27 @@ function stripPassword(userDocument) {
 }
 
 async function registerUser(userDetails) {
-    // console.log('hitting service layer', userDetails)
     const user = await findUser({
         email: userDetails.email,
     });
-    //if user found
     if (user) {
         throw {
-            reason: 'User with given Email already exist',
+            reason: "User with given Email already exist",
             statusCode: 400,
-        }
+        };
     }
-    //         // if user not found create new user
+
     try {
         const newUser = await createUser({
             userName: userDetails.userName,
             email: userDetails.email,
             password: userDetails.password,
-            role: userDetails.role
         });
         if (!newUser) {
             throw {
                 reason: "something went wrong, cannot create user",
-                statusCode: 500
-            }
+                statusCode: 500,
+            };
         }
         return stripPassword(newUser);
     } catch (error) {
@@ -101,7 +63,7 @@ async function authenticateUser(credentials = {}) {
         : "";
     const password = credentials.password;
 
-    if (!email || typeof password !== "string") {
+    if (!email || typeof password !== "string" || password.length === 0) {
         throw {
             reason: "Email and password are required",
             statusCode: 400,
@@ -123,7 +85,7 @@ async function authenticateUser(credentials = {}) {
     const token = jwt.sign(
         { sub: user._id.toString(), role: user.role || "user" },
         serverConfig.JWT_SECRET,
-        { expiresIn: "15m" },
+        { expiresIn: serverConfig.JWT_EXPIRES_IN },
     );
 
     return {
@@ -134,7 +96,6 @@ async function authenticateUser(credentials = {}) {
         },
     };
 }
-
 
 async function getPublicUser(id) {
     const user = await findPublicUserById(id);

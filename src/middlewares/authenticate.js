@@ -1,22 +1,22 @@
-
 const jwt = require("jsonwebtoken");
 const serverConfig = require("../config/serverConfig");
+const { sendError } = require("../utils/httpResponse");
 
 function authenticate(req, res, next) {
   const authorization = req.headers.authorization || "";
   const [scheme, token] = authorization.split(" ");
 
   if (scheme !== "Bearer" || !token) {
-    return res.status(401).json({
-      success: false,
-      message: "Bearer token is required",
+    return sendError(res, {
+      statusCode: 401,
+      reason: "Bearer token is required",
     });
   }
 
   if (!serverConfig.JWT_SECRET) {
-    return res.status(500).json({
-      success: false,
-      message: "Authentication is not configured",
+    return sendError(res, {
+      statusCode: 500,
+      reason: "Authentication is not configured",
     });
   }
 
@@ -27,9 +27,9 @@ function authenticate(req, res, next) {
       typeof payload.sub !== "string" ||
       !["user", "admin"].includes(payload.role)
     ) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid or expired token",
+      return sendError(res, {
+        statusCode: 401,
+        reason: "Invalid or expired token",
       });
     }
 
@@ -39,18 +39,18 @@ function authenticate(req, res, next) {
     };
     return next();
   } catch {
-    return res.status(401).json({
-      success: false,
-      message: "Invalid or expired token",
+    return sendError(res, {
+      statusCode: 401,
+      reason: "Invalid or expired token",
     });
   }
 }
 
 function requireAdmin(req, res, next) {
   if (!req.auth || req.auth.role !== "admin") {
-    return res.status(403).json({
-      success: false,
-      message: "Admin access required",
+    return sendError(res, {
+      statusCode: 403,
+      reason: "Admin access required",
     });
   }
 

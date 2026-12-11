@@ -9,7 +9,7 @@ const { sendSuccess, sendError } = require("../utils/httpResponse");
 
 async function createMenu(req, res) {
   try {
-    const item = await createNewMenuItem(req.body);
+    const item = await createNewMenuItem(req.body, req.file);
     return sendSuccess(res, 201, item, "Menu item created successfully");
   } catch (error) {
     return sendError(res, error);
@@ -36,7 +36,7 @@ async function getMenuById(req, res) {
 
 async function updateMenu(req, res) {
   try {
-    const item = await updateMenuItem(req.params.itemId, req.body);
+    const item = await updateMenuItem(req.params.itemId, req.body, req.file);
     return sendSuccess(res, 200, item, "Menu item updated successfully");
   } catch (error) {
     return sendError(res, error);

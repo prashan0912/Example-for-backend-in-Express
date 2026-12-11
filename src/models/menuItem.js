@@ -64,6 +64,11 @@ const menuItemSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    imagePublicId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     isAvailable: {
       type: Boolean,
       default: true,

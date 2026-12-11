@@ -1,3 +1,5 @@
+const { sendError } = require("../utils/httpResponse");
+
 /**
  * Creates Express middleware that validates and normalizes a route parameter against a regex.
  * @param {string} paramName
@@ -10,9 +12,9 @@ function validateParam(paramName, regex, message) {
     const normalized = typeof rawValue === "string" ? rawValue.trim().toUpperCase() : "";
 
     if (!regex.test(normalized)) {
-      return res.status(400).json({
-        success: false,
-        message,
+      return sendError(res, {
+        statusCode: 400,
+        reason: message,
       });
     }
 

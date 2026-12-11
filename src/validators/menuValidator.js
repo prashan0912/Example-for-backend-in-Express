@@ -148,17 +148,21 @@ function validateCreateMenuItemInput(body) {
  * Validates a partial update menu item payload.
  * @param {unknown} body
  */
-function validateUpdateMenuItemInput(body) {
+function validateUpdateMenuItemInput(body, { hasFile = false } = {}) {
   if (!isPlainObject(body)) {
     return { isValid: false, message: "Request body must be an object" };
   }
 
   const hasUpdatableField = UPDATABLE_FIELDS.some((field) => body[field] !== undefined);
-  if (!hasUpdatableField) {
+  if (!hasUpdatableField && !hasFile) {
     return {
       isValid: false,
-      message: "At least one updatable field is required",
+      message: "At least one updatable field or image file is required",
     };
+  }
+
+  if (!hasUpdatableField && hasFile) {
+    return { isValid: true, data: {} };
   }
 
   const { data, errors } = validateMenuFields(body, { isUpdate: true });

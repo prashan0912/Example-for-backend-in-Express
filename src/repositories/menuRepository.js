@@ -9,12 +9,12 @@ async function findMenuItemByItemId(itemId) {
 }
 
 async function findMenuItemsByItemIds(itemIds) {
-  return MenuItem.find({ itemId: { $in: itemIds } }).select("-__v");
+  return MenuItem.find({ itemId: { $in: itemIds } }).select("-__v -imagePublicId");
 }
 
 async function findMenuItems({ filter = {}, skip = 0, limit = 10 } = {}) {
   return MenuItem.find(filter)
-    .select("-__v")
+    .select("-__v -imagePublicId")
     .sort({ category: 1, name: 1, _id: -1 })
     .skip(skip)
     .limit(limit);

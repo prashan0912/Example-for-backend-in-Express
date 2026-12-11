@@ -399,18 +399,24 @@
           <h3>Menu Files in <code>Backend/src/</code></h3>
           <pre>src/
 ├── index.js                         -> app.use('/api/v1/menu', menuRouter)
+├── config/
+│   ├── serverConfig.js              -> CLOUDINARY_CLOUD_NAME, API_KEY, API_SECRET, CLOUDINARY_FOLDER
+│   └── cloudinaryConfig.js          -> cloudinary.v2 config setup
 ├── routes/menuRouter.js             -> 5 endpoints (2 public GET, 3 admin POST/PATCH/DELETE)
 ├── middlewares/
 │   ├── authenticate.js              -> authenticate + requireAdmin (sirf Admin write routes par)
+│   ├── uploadImage.js               -> multer.memoryStorage() + uploadMenuImage ('image' field, 5MB limit)
 │   ├── validateBody.js              -> Reusable middleware factory for req.body
 │   ├── validateQuery.js             -> Reusable middleware factory for req.query -> req.validatedQuery
 │   ├── validateParam.js             -> Reusable middleware factory for req.params (itemId)
 │   └── validateMenu.js              -> 4 ready-to-use middlewares banata hai
 ├── validators/menuValidator.js      -> validateCreateMenuItemInput, validateUpdateMenuItemInput, validateMenuQueryInput
 ├── controllers/menuController.js    -> createMenu, getMenu, getMenuById, updateMenu, deleteMenu
-├── services/menuService.js          -> createNewMenuItem, getMenuList, getMenuItem, updateMenuItem, removeMenuItem
+├── services/
+│   ├── cloudinaryService.js         -> uploadImageBuffer (upload_stream) &amp; deleteImageByPublicId
+│   └── menuService.js               -> createNewMenuItem, getMenuList, getMenuItem, updateMenuItem, removeMenuItem
 ├── repositories/menuRepository.js   -> MongoDB queries (MenuItem.create, findOne, find, countDocuments, findOneAndUpdate, findOneAndDelete)
-├── models/menuItem.js               -> MenuItem schema + subdocument pricesSchema + MENU_CATEGORIES + PRICE_SIZES
+├── models/menuItem.js               -> MenuItem schema + imageUrl + imagePublicId + pricesSchema
 └── utils/
     ├── idGenerator.js               -> generateItemId() -> ITM-XXXXXX
     └── pagination.js                -> parsePaginationParams, buildPaginationMeta</pre>
@@ -442,15 +448,15 @@
               </tr>
               <tr>
                 <td><code>POST /api/v1/menu/</code></td>
-                <td><code>authenticate</code> -> <code>requireAdmin</code> -> <code>validateCreateMenuItem</code></td>
+                <td><code>authenticate</code> -> <code>requireAdmin</code> -> <code>uploadMenuImage</code> -> <code>validateCreateMenuItem</code></td>
                 <td><code>createMenu</code> -> <code>createNewMenuItem</code></td>
-                <td>Admin Only (Naya dish add karna)</td>
+                <td>Admin Only (Naya dish + optional Cloudinary image upload)</td>
               </tr>
               <tr>
                 <td><code>PATCH /api/v1/menu/:itemId</code></td>
-                <td><code>authenticate</code> -> <code>requireAdmin</code> -> <code>validateItemIdParam</code> -> <code>validateUpdateMenuItem</code></td>
+                <td><code>authenticate</code> -> <code>requireAdmin</code> -> <code>validateItemIdParam</code> -> <code>uploadMenuImage</code> -> <code>validateUpdateMenuItem</code></td>
                 <td><code>updateMenu</code> -> <code>updateMenuItem</code></td>
-                <td>Admin Only (Partial update: sirf price ya availability badalna)</td>
+                <td>Admin Only (Partial update / new Cloudinary image replace)</td>
               </tr>
               <tr>
                 <td><code>DELETE /api/v1/menu/:itemId</code></td>
@@ -510,22 +516,22 @@
         </div>
 
         <div class="step-card">
-          <div class="step-header"><span class="step-num">Step 2</span><span class="step-title">Body Validation (<code>validateCreateMenuItem</code>)</span></div>
+          <div class="step-header"><span class="step-num">Step 2</span><span class="step-title">Image Parse (<code>uploadMenuImage</code>) &amp; Body Validation (<code>validateCreateMenuItem</code>)</span></div>
           <div class="step-grid">
-            <div class="step-item"><b>1. What happens?</b><code>validateBody(validateCreateMenuItemInput)</code> check karta hai: <code>name</code> (2-80 chars), <code>category</code> (enum), <code>prices</code> (kam se kam ek positive size price: <code>small/medium/large/regular</code>), optional <code>itemId</code>, <code>description</code>, <code>imageUrl</code>, <code>isVeg</code>, <code>isAvailable</code>.</div>
-            <div class="step-item"><b>2. File &amp; 3. Function</b><code>validateBody.js</code> -> <code>menuValidator.js</code> (<code>validateCreateMenuItemInput</code>, <code>parsePrices</code>)</div>
-            <div class="step-item"><b>4. Why required?</b>Negative price ya galat size key (e.g. <code>prices: { mega: 500 }</code>) DB mein jaane se rokne ke liye.</div>
-            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b>Raw <code>req.body</code> -> Sanitized <code>req.body</code> -> Next: <code>menuController.createMenu</code></div>
+            <div class="step-item"><b>1. What happens?</b>Agar request <code>multipart/form-data</code> hai, toh <code>uploadMenuImage</code> (Multer memoryStorage) <code>image</code> file ko RAM buffer (<code>req.file</code>) mein leta hai (max 5MB, JPEG/PNG/WEBP/AVIF) aur string fields (<code>prices</code>, <code>isVeg</code>) normalize karta hai. Phir <code>validateCreateMenuItem</code> rules check karta hai. (<code>application/json</code> par Multer bypass ho jaata hai!)</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>uploadImage.js</code> (<code>uploadMenuImage</code>) -> <code>validateBody.js</code> -> <code>menuValidator.js</code></div>
+            <div class="step-item"><b>4. Why required?</b>Disk par temporary file rakhne ke bajaye RAM buffer se seedha Cloudinary stream upload fast aur clean hota hai, aur galat file types/size yahin <code>400</code> par ruk jaate hain.</div>
+            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b><code>req.file</code> + raw <code>req.body</code> -> Sanitized <code>req.body</code> + <code>req.file</code> -> Next: <code>menuController.createMenu</code></div>
           </div>
         </div>
 
         <div class="step-card">
-          <div class="step-header"><span class="step-num">Step 3</span><span class="step-title">Auto ID Generation -> Save to MongoDB -> Return 201</span></div>
+          <div class="step-header"><span class="step-num">Step 3</span><span class="step-title">Cloudinary Upload -> Save Link in MongoDB -> Return 201</span></div>
           <div class="step-grid">
-            <div class="step-item"><b>1. What happens?</b><code>createNewMenuItem(details)</code> mein agar client ne <code>itemId</code> nahi bheja toh <code>generateItemId()</code> (e.g. <code>"ITM-K9P2QX"</code>) auto-generate karta hai. Phir <code>createMenuItem(payload)</code> -> <code>MenuItem.create()</code> chalata hai, <code>__v</code> hatata hai aur <code>201 Created</code> bhejta hai.</div>
-            <div class="step-item"><b>2. File &amp; 3. Function</b><code>menuService.js</code> (<code>createNewMenuItem</code>) -> <code>idGenerator.js</code> (<code>generateItemId</code>) -> <code>menuRepository.js</code> (<code>createMenuItem</code>) -> <code>MenuItem</code></div>
-            <div class="step-item"><b>4. Why required?</b>MongoDB ke lambe <code>_id</code> ke bajaye user-friendly short readable code (<code>ITM-XXXXXX</code>) dene ke liye.</div>
-            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b>Sanitized item + <code>itemId</code> -> Saved document -> <code>201 "Menu item created successfully"</code></div>
+            <div class="step-item"><b>1. What happens?</b><code>createNewMenuItem(req.body, req.file)</code> agar <code>req.file</code> hai toh <code>cloudinaryService.uploadImageBuffer()</code> se image Cloudinary par upload karke <code>secure_url</code> ko <code>imageUrl</code> aur <code>public_id</code> ko <code>imagePublicId</code> mein rakhta hai. Phir <code>MenuItem.create()</code> DB mein link save karta hai (agar DB fail ho toh Cloudinary image rollback delete ho jaati hai!).</div>
+            <div class="step-item"><b>2. File &amp; 3. Function</b><code>menuService.js</code> -> <code>cloudinaryService.js</code> (<code>uploadImageBuffer</code>) -> <code>menuRepository.js</code> (<code>createMenuItem</code>)</div>
+            <div class="step-item"><b>4. Why required?</b>Database mein heavy image file nahi rakhte — sirf Cloudinary ka fast CDN link (<code>imageUrl</code>) save karte hain, aur <code>imagePublicId</code> future update/delete cleanup ke liye!</div>
+            <div class="step-item"><b>5. Input -> 6. Output -> 7. Next</b>Item + <code>req.file.buffer</code> -> Saved DB doc with <code>imageUrl</code> -> <code>201 "Menu item created successfully"</code></div>
           </div>
         </div>
 

@@ -13,17 +13,28 @@ const {
   validateMenuQuery,
   validateItemIdParam,
 } = require("../middlewares/validateMenu");
+const { uploadSingleImage } = require("../middlewares/uploadImage");
+
+const uploadMenuImage = uploadSingleImage("image");
 
 const menuRouter = express.Router();
 
 menuRouter.get("/", validateMenuQuery, getMenu);
 menuRouter.get("/:itemId", validateItemIdParam, getMenuById);
-menuRouter.post("/", authenticate, requireAdmin, validateCreateMenuItem, createMenu);
+menuRouter.post(
+  "/",
+  authenticate,
+  requireAdmin,
+  uploadMenuImage,
+  validateCreateMenuItem,
+  createMenu,
+);
 menuRouter.patch(
   "/:itemId",
   authenticate,
   requireAdmin,
   validateItemIdParam,
+  uploadMenuImage,
   validateUpdateMenuItem,
   updateMenu,
 );
